@@ -54,13 +54,13 @@ const lakeVisuals=new Map();let wishDestination=null;let selectedWishLake='Sen';
 // 3.32: Sáu hồ Lục Căn vẽ lại theo bộ mẫu three.js "6 hồ giác quan" và tranh tham khảo: nền hồ sẫm, mặt nước xanh ngọc,
 // viền đá cuội tròn dẹt (một InstancedMesh cho cả sáu hồ), lá súng nổi; Hồ Sắc có ba cá Koi vàng, đỏ, cam bơi vòng, Hồ Thanh có gợn sóng
 // lan tròn, Hồ Niệm có vài bông sen trắng hồng nhỏ, thưa. Luống hoa của mỗi hồ dựng ở phần vườn hoa (FLOWER_GARDENS).
-const POND_WATER='#2a6a66',pondAnims=[];
+const POND_WATER='#2a6a66',pondAnims=[];let pondLake=null;const pondPush=f=>{f.l=pondLake;pondAnims.push(f)};/* 29/11 tối: mỗi chuyển động hồ nhớ hồ của nó, chỉ chạy khi nhân vật ở gần */
 const pondStoneGeo=new THREE.DodecahedronGeometry(1,0),pondStoneMat=new THREE.MeshStandardMaterial({roughness:.9,flatShading:true});
 const pondPadGeo=new THREE.CircleGeometry(.5,10,.35,Math.PI*2-.35);pondPadGeo.rotateX(-Math.PI/2);
 const pondPadMat=new THREE.MeshStandardMaterial({color:'#5b9a43',roughness:.95,flatShading:true,side:THREE.DoubleSide});
 {const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),v=new THREE.Vector3(),sc=new THREE.Vector3(),stoneCols=['#77766a','#898779','#9b9787','#6d7069','#a6a08e'].map(c=>new THREE.Color(c));
 for(const l of wishLakes){
- const group=new THREE.Group();group.position.set(l.x,.035,l.z);scene.add(group);
+ const group=new THREE.Group();group.position.set(l.x,.035,l.z);scene.add(group);pondLake=l;
  if(!l.lotus){
    const clear=l.name==='Niệm'||l.name==='Chạm'||l.name==='Vị'||l.name==='Hương';/* 3.34: bốn hồ vẽ theo mẫu Sen Thanh, Hoa Súng, Hoa Rơi, Sóng Thiền: nước xanh ngọc sẫm, trong, phẳng */
    const bed=new THREE.Mesh(new THREE.CircleGeometry(POND_R+.08,40),mat(clear?'#0f2e2b':'#43583b'));bed.rotation.x=-Math.PI/2;bed.position.y=-.01;group.add(bed);
@@ -81,10 +81,10 @@ for(const l of wishLakes){
          const eye=new THREE.SphereGeometry(.028,5,4);eye.translate(.4,.04,.1*z);add(eye,'#1d2222')}
        const f=new THREE.Mesh(mergeColored(P),koiMat);f.scale.setScalar(1.2);
        f.userData={orbit:i*Math.PI*2/3,radius:POND_R*[.36,.56,.46][i],phase:i*2.1,dir:i===1?-1:1,speed:[.13,.1,.115][i]};group.add(f);fish.push(f)});
-     pondAnims.push(t=>{for(const f of fish){const u=f.userData,a=u.orbit+u.dir*t*u.speed,r=u.radius+Math.sin(t*.3+u.phase)*.35;f.position.set(Math.cos(a)*r,.09+Math.sin(t*1.2+u.phase)*.012,Math.sin(a)*r);f.rotation.y=-a-u.dir*Math.PI/2+Math.sin(t*3+u.phase)*.1}})}
+     pondPush(t=>{for(const f of fish){const u=f.userData,a=u.orbit+u.dir*t*u.speed,r=u.radius+Math.sin(t*.3+u.phase)*.35;f.position.set(Math.cos(a)*r,.09+Math.sin(t*1.2+u.phase)*.012,Math.sin(a)*r);f.rotation.y=-a-u.dir*Math.PI/2+Math.sin(t*3+u.phase)*.1}})}
    if(l.name==='Thanh'){// gợn sóng tròn lan dần từ giữa hồ: Thanh là âm thanh
      const rings=[0,1,2].map(k=>{const r=new THREE.Mesh(new THREE.RingGeometry(.92,1,40),new THREE.MeshBasicMaterial({color:'#e8fbf4',transparent:true,opacity:.5,depthWrite:false}));r.rotation.x=-Math.PI/2;r.position.y=.075;group.add(r);return r});
-     pondAnims.push(t=>rings.forEach((r,k)=>{const u=((t*.25+k/3)%1);r.scale.setScalar(.3+u*2.6);r.material.opacity=.55*(1-u)}))}
+     pondPush(t=>rings.forEach((r,k)=>{const u=((t*.25+k/3)%1);r.scale.setScalar(.3+u*2.6);r.material.opacity=.55*(1-u)}))}
    if(clear){// 3.34: lòng hồ giản dị, thoáng như mẫu. Mỗi hồ gộp thành MỘT lưới (một lần vẽ), không chuyển động, nhẹ cho điện thoại.
      // Hồ Niệm (mẫu Sen Thanh): một bông sen trắng nhụy vàng, một nụ trắng phớt hồng, bốn lá sen tròn (một lá lớn vươn cao trên cuống), giọt nước trên lá.
      // Hồ Chạm (mẫu Hoa Súng): hai bông súng hồng nhụy vàng cam nằm sát mặt nước, một nụ hồng, năm lá súng tròn dẹt có khe chữ V.
@@ -139,7 +139,7 @@ for(const l of wishLakes){
        // vòng sóng: chín vòng mảnh gộp một lưới trong suốt, sáng dần về tâm; cả bộ phồng nhẹ theo nhịp thở (khoảng 8 giây một nhịp)
        const W=[];for(let k=1;k<=9;k++){const r=k*R*.093,g=new THREE.RingGeometry(r-.05,r+.05,48,1);g.rotateX(-Math.PI/2);W.push([g,k<4?'#d8fff2':k<7?'#a9e6d5':'#7fcdbb'])}
        const waves=new THREE.Mesh(mergeColored(W),new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.32,depthWrite:false}));waves.position.y=.072;group.add(waves);
-       pondAnims.push(t=>{const u=(Math.sin(t*.78)+1)/2;waves.scale.setScalar(.9+u*.1);waves.material.opacity=.24+u*.12})
+       pondPush(t=>{const u=(Math.sin(t*.78)+1)/2;waves.scale.setScalar(.9+u*.1);waves.material.opacity=.24+u*.12})
      }
      const m=new THREE.Mesh(mergeColored(P),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.6,side:THREE.DoubleSide,emissive:'#ffffff',emissiveIntensity:.04}));group.add(m)}
  }
@@ -511,7 +511,9 @@ window.addEventListener('anyen-coin',e=>{if(!e.detail?.remote&&!isNearWishLake()
     g.add(new THREE.Mesh(mergeColored(parts),houseMat));
     g.position.set(h.x,terrainHeight(h.x,h.z),h.z);g.rotation.y=h.rot;g.userData.house=h;scene.add(g);h.group=g;return g}
   SENSE_HOUSES.forEach(buildSenseHouse);
-  function updateSenseHouses(t){FOUNTAIN_TEX.offset.y=t*.9;for(const a of houseAnim){if(a.kind==='chime'){a.obj.rotation.z=Math.sin(t*1.3+a.phase)*.12;a.obj.rotation.x=Math.sin(t*.9+a.phase*.7)*.08}
+  /* 29/11 tối (người dùng dặn): chuyển động thiên nhiên nền (cá koi, gợn sóng, chuông gió, khói hương, lửa nến, hoa) đứng yên, chỉ chạy khi nhân vật cách trong 10 m */
+  const NEAR_R=10,near10=(x,z,r=0)=>Math.hypot(x-mePosition.x,z-mePosition.z)<NEAR_R+r,nearObj=o=>{let p=o.userData.__wp;if(!p){p=o.getWorldPosition(new THREE.Vector3());o.userData.__wp=p}return near10(p.x,p.z)};
+  function updateSenseHouses(t){FOUNTAIN_TEX.offset.y=t*.9;for(const a of houseAnim){if(!nearObj(a.obj))continue;if(a.kind==='chime'){a.obj.rotation.z=Math.sin(t*1.3+a.phase)*.12;a.obj.rotation.x=Math.sin(t*.9+a.phase*.7)*.08}
     else if(a.kind==='spin')a.obj.rotation.y=t*2.4;
     else if(a.kind==='breath'){const k=.5-.5*Math.cos(t*Math.PI/4);a.obj.scale.setScalar(.82+.3*k);a.obj.material.opacity=.5+.45*k;if(a.halo)a.halo.material.opacity=.12+.25*k}/* Đèn Thở: hít 4 giây, thở 4 giây */
     else{const u=((t*.35+a.k*.17)%1),rise=a.small?.7:2.2;a.obj.position.y=a.y+u*rise;a.obj.position.x=a.x+Math.sin(t+a.k)*.12*u;a.obj.material.opacity=(a.small?.22:.26)*(1-u);a.obj.scale.setScalar(1+u*1.5)}}}
@@ -1353,7 +1355,7 @@ window.addEventListener('anyen-coin',e=>{if(!e.detail?.remote&&!isNearWishLake()
   window.anyenCachedText=cachedText;
   /* Trang lite: tải trước song song phần cần cho nơi vừa chọn (xếp sò/đá: mã vịnh + dữ liệu; vào nhà: mã phòng) trong lúc dựng 3D */
   if(window.anyenLite){if(window.anyenPendingBay||window.__liteWant==='bay'){loadBayModule().catch(()=>{});cachedText('data/world-halong_bay.json?v=1f1c8525').catch(()=>{})}}
-  function loadBayModule(){if(bayModuleP)return bayModuleP;bayModuleP=cachedText('js/bay3d.js?v=edf6774e').then(code=>{eval(code+'\n//# sourceURL=bay3d.js');if(!bayModuleReady)throw Error('bay module')}).catch(e=>{bayModuleP=null;throw e});return bayModuleP}
+  function loadBayModule(){if(bayModuleP)return bayModuleP;bayModuleP=cachedText('js/bay3d.js?v=f81576b9').then(code=>{eval(code+'\n//# sourceURL=bay3d.js');if(!bayModuleReady)throw Error('bay module')}).catch(e=>{bayModuleP=null;throw e});return bayModuleP}
   window.anyenLoadBay=loadBayModule;
   {const pre=()=>{if(!bayModuleP&&!window.anyenLite)loadBayModule().catch(()=>{});/* lite: không tải sẵn Vịnh Yên */if(!roomsP)loadRoomsModule().catch(()=>{})};const idle=window.requestIdleCallback||(f=>setTimeout(f,1));
    const later=()=>setTimeout(()=>idle(pre,{timeout:8000}),6000);if(document.body.classList.contains('immersive'))later();else window.addEventListener('anyen-3d-enter',later,{once:true});
@@ -1820,7 +1822,7 @@ window.addEventListener('anyen-coin',e=>{if(!e.detail?.remote&&!isNearWishLake()
   // Các hàm dựng phòng nằm ở js/rooms3d.js, tải khi mở phòng đầu tiên (hoặc lúc rảnh).
   let roomNhaSac,roomChuongGio,roomXongHuong,roomQuanTra,roomTuGia,roomTinhThat,roomXuongGom,roomNhaNiem,roomNhaVanHoa,roomDaoYen,roomDaoThien,roomsReady=false,roomsP=null;
   function __roomsExport(o){roomNhaSac=o.roomNhaSac;roomChuongGio=o.roomChuongGio;roomXongHuong=o.roomXongHuong;roomQuanTra=o.roomQuanTra;roomTuGia=o.roomTuGia;roomTinhThat=o.roomTinhThat;roomXuongGom=o.roomXuongGom;roomNhaNiem=o.roomNhaNiem;roomNhaVanHoa=o.roomNhaVanHoa;roomDaoYen=o.roomDaoYen;roomDaoThien=o.roomDaoThien;roomsReady=true}
-  function loadRoomsModule(){if(roomsP)return roomsP;roomsP=fetch('js/rooms3d.js?v=f3f5a437').then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.text()}).then(code=>{eval(code);if(!roomsReady)throw Error('rooms module')}).catch(e=>{roomsP=null;throw e});return roomsP}
+  function loadRoomsModule(){if(roomsP)return roomsP;roomsP=fetch('js/rooms3d.js?v=cb63a3c5').then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.text()}).then(code=>{eval(code);if(!roomsReady)throw Error('rooms module')}).catch(e=>{roomsP=null;throw e});return roomsP}
   window.anyenLoadRooms=loadRoomsModule;
   /* Link thẳng từ AnSense (index.html?vao=nha-niem …): đặt người trước cửa nhà rồi mở không gian bên trong. */
   /* Trang lite: mở thẳng bên trong nhà (không đi qua cửa, không đổi vị trí ngoài rừng); toạ thiền: đặt ngay lên tọa cụ trước tượng Phật */
@@ -2619,8 +2621,8 @@ window.addEventListener('anyen-coin',e=>{if(!e.detail?.remote&&!isNearWishLake()
     }
     if(document.body.classList.contains('immersive')){const near=[...onlineAvatars.values()].some(p=>p.group.position.distanceTo(me.position)<7);document.querySelector('#nearGuest').textContent=near?'Có một khách tham quan gần bạn':'Dạo gần một người để chào'};
     
-    flowers.forEach((f,i)=>f.position.y=f.userData.y0+Math.sin(t*.8+i)*.02);(window.anyenSmokePuffs||[]).forEach(o=>{o.mesh.position.x=Math.sin(t*.7+o.phase)*.07;o.mesh.material.opacity=.16+.11*Math.sin(t+o.phase)**2;});(window.anyenFlames||[]).forEach(o=>{o.mesh.scale.setScalar(.9+.12*Math.sin(t*6+o.phase));});
-    for(const f of pondAnims)f(t);
+    flowers.forEach((f,i)=>{if(nearObj(f))f.position.y=f.userData.y0+Math.sin(t*.8+i)*.02});(window.anyenSmokePuffs||[]).forEach(o=>{if(!nearObj(o.mesh))return;o.mesh.position.x=Math.sin(t*.7+o.phase)*.07;o.mesh.material.opacity=.16+.11*Math.sin(t+o.phase)**2;});(window.anyenFlames||[]).forEach(o=>{if(!nearObj(o.mesh))return;o.mesh.scale.setScalar(.9+.12*Math.sin(t*6+o.phase));});
+    for(const f of pondAnims)if(!f.l||near10(f.l.x,f.l.z,POND_R*1.3))f(t);
     water.material.color.setHSL(.48,.31,.27+Math.sin(t*.5)*.01);renderer.render(scene,camera)
   }animate();
   if(window.anyenLite&&window.__liteWant==='room')loadRoomsModule().catch(()=>{});/* trang lite vào nhà: nạp mã phòng ngay khi 3D dựng xong */

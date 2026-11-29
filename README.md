@@ -1,7 +1,8 @@
-# LÀNG YÊN · bản 0.6
+# LÀNG YÊN · bản 0.9
 
 ## Các bản phát hành trên anyen.space
-- **0.6** (27/11/2026): bản hiện tại, ứng với commit `fb7d01e` trên repo cheetah. Góc trái dưới trang hiện `bản 0.6 · <mã bản>`.
+- **0.9** (29/11/2026): bản hiện tại, đưa lên anyen.space qua PR #19 của koikoi369/anyenspace (Xứ Yên, quà Giáng sinh, nhà tài trợ). Ứng với commit `b8095e1` trên repo cheetah. Góc trái dưới trang hiện `bản 0.9 · <mã bản>`.
+- **0.6** (27/11/2026): ứng với commit `fb7d01e` trên repo cheetah.
 - **0.3** (21/11/2026): bản đưa lên anyen.space qua PR #17 của koikoi369/anyenspace. Ứng với commit `9b22009` trên repo cheetah.
 
 ## Cập nhật GitHub → Netlify
@@ -10,6 +11,14 @@
 2. Thay `index.html`, `multiplayer.js`, `activity-lock.js`, `space-chat.js`, thư mục **`js/`** (`world3d.js`: Rừng Yên và lõi 3D; `bay3d.js`: Vịnh Yên và `rooms3d.js`: không gian trong các nhà, hai tệp này được tải lười khi cần hoặc lúc trình duyệt rảnh; từ nay sửa trực tiếp trong hai tệp đó, nhớ đổi số `?v=` khi sửa: chạy `python3 tools/bump_versions.py` để tự cập nhật. Vịnh Yên (`bay3d.js` và `data/world-halong_bay.json`) được lưu trên máy người dùng, chỉ tải lần đầu và tải lại khi số `?v=` đổi) và thư mục **`css/`** (`langyen.css`: toàn bộ CSS), cùng `data/` trong repository `koikoi369/anyenspace`. Từ bản tách mô-đun, `index.html` chỉ còn khung trang (~92 KB); thiếu `js/` hoặc `css/` thì trang hỏng giao diện hoặc không vào được 3D.
 3. **Giữ nguyên** `config.js`, SQL Supabase, hai mã QR và các file khác.
 4. Commit và đợi Netlify triển khai, sau đó thử trên iPhone (Safari) và laptop.
+
+## Tải nhanh trang chính (29/11)
+- Trang chính không tải 3D: three.js, `world3d.js`, `snow3d.js`, `bay3d.js`, `rooms3d.js` chỉ tải khi bấm vào Rừng Yên, Vịnh Yên hoặc Xứ Yên (rê chuột hoặc chạm vào ô thì tải trước thư viện 3D, chưa dựng cảnh).
+- Dùng `vendor/three.module.min.js` (bản nén r170, nhẹ gần một nửa). `vendor/three.module.js` giữ lại chỉ để tham khảo, không trang nào tải.
+- `vendor/supabase.js` nạp `defer` để không chặn trang. Logo Bạn đồng hành ở trang chính dùng bản nhỏ trong `img/dong-hanh/nho/`, trong Xứ Yên dùng `img/dong-hanh/vua/*.webp`; ảnh PNG gốc giữ nguyên để làm lại khi cần.
+- **Bản nén cảnh 3D:** trang tải `js/min/world3d.js`, `js/min/snow3d.js` (và `js/min/bay3d.js`, `js/min/rooms3d.js` khi cần), nhẹ hơn khoảng 20%. Vẫn sửa trong `js/*.js` như cũ rồi chạy `python3 tools/bump_versions.py`: lệnh này tự nén lại vào `js/min/` (gọi `tools/nen_3d.py`, cần esbuild qua `npx`; thiếu esbuild thì chép bản gốc sang, trang vẫn đúng). Đừng sửa tay trong `js/min/`.
+- Logo Halan Cham, MsSlim, PINES ở trang chính và bảng gian hàng là SVG dò nét từ logo gốc (`img/dong-hanh/nho/*.svg`, mỗi tệp 1 đến 5 KB khi nén). Ann Candle nhiều chi tiết nên giữ WebP nhỏ; Ốc đảo cảm xúc là chữ.
+- Lần đầu tải 3D lâu hơn 0,3 giây thì hiện màn chờ thở (`#anyenVeil`, gọi `anyenVeil.show(chữ)` / `anyenVeil.hide()`).
 
 ## Tính năng
 - Thanh công cụ iPhone chỉ có: **Ngồi thiền · Thiền hành · Gõ chuông · Menu**.

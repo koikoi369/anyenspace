@@ -686,3 +686,10 @@ body.room-open .yen-hint{display:none}
 /* 29/11: vạch đếm ngược 6 giây của bảng chọn (tự chọn khi hết giờ) */
 .yen-auto6{position:absolute;left:16px;right:16px;bottom:4px;height:2px;border-radius:2px;background:#e6c88e;opacity:.55;transform-origin:left center;animation:yenAuto6 6s linear forwards;pointer-events:none}
 @keyframes yenAuto6{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+
+/* 29/11: màn chờ nhẹ khi tải 3D lần đầu */
+#anyenVeil{position:fixed;inset:0;z-index:9001;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:radial-gradient(120% 80% at 50% 20%,#174238f2,#0b2a25f2 60%,#071c19f5);color:#e2dcc8;text-align:center;padding:20px;animation:anyenVeilIn .5s ease}
+#anyenVeil[hidden]{display:none}
+#anyenVeil p{font-size:16px;margin:0;letter-spacing:.5px}
+#anyenVeil small{font-size:12px;opacity:.7;max-width:280px}
+@keyframes anyenVeilIn{from{opacity:0}to{opacity:1}}

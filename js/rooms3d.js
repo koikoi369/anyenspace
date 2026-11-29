@@ -1070,7 +1070,7 @@
       n.arms.forEach(a=>a.position.y=p==='hoatau'?.8:1.18);n.inst.position.set(0,p==='hoatau'?(n.i===1?.95:.12):0,p==='hoatau'?(n.i===1?.18:.42):0);n.inst.rotation.set(0,n.i===1?0:0,0);n.g.position.set((n.i-1)*1.9,STAGE_Y,SZ-.2);n.g.rotation.set(0,0,0)})}
     const rng=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
     function melodyAt(p,step){const r=rng(PROGRAMS[p].seed*1000+Math.floor(step/8))();const phrase=[0,1,2,4,3,2,1,0].map((d,i)=>(d+Math.floor(r*5)+(i===7?0:0))%5+1);return phrase[step%8]}
-    function tickShow(t){const sh=S.show;if(!sh){NPC.forEach(n=>{n.arms[0].rotation.z=-.25+Math.sin(t*.8+n.i)*.03;n.arms[1].rotation.z=.25;n.g.rotation.y=0});return}
+    function tickShow(t){const sh=S.show;if(!sh){NPC.forEach(n=>{n.arms[0].rotation.z=-.25;n.arms[1].rotation.z=.25;n.g.rotation.y=0});return}/* 29/11 tối (người dùng dặn): vũ công đứng yên khi chưa có tiết mục */
       const el=(Date.now()-sh.at)/1000;if(sh.p==='video'){if(((t*2)|0)%10===0&&S.vsync)S.vsync();return}
       const P=PROGRAMS[sh.p];if(el>=P.dur){if(isLeader())stopShow(false);else stopShow(true,true);rmHint('🎭 '+P.name+' đã khép lại · cảm ơn bạn đã cùng xem');return}if(el<0)return;
       const step=Math.floor(el/P.step);if(step!==sh.step){const first=sh.step<0;sh.step=step;if(!first||el-step*P.step<.2){const m=melodyAt(sh.p,step);
