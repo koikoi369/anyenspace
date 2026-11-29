@@ -1,0 +1,20 @@
+-- LÀNG YÊN · Gian Ốc đảo cảm xúc ở Hội Chợ Giáng Sinh Xứ Yên (29/11/2026).
+-- Cho phép gian 'ocdao' ghi nhận người đã rút thẻ (để nhà tài trợ gửi quà cảm ơn vào Túi An Yên) và cho admin gắn gian này cho một nhà tài trợ.
+-- Cần chạy supabase_gifts.sql trước. Dán toàn bộ vào Supabase → SQL Editor → Run, ở cả dự án chính và dự án thử. Chạy lại nhiều lần vẫn an toàn.
+
+alter table public.anyen_sponsors drop constraint if exists anyen_sponsors_booth;
+alter table public.anyen_sponsors add constraint anyen_sponsors_booth check (booth is null or booth in ('candle','rice','ocdao'));
+
+alter table public.anyen_booth_visits drop constraint if exists anyen_booth_visits_booth;
+alter table public.anyen_booth_visits add constraint anyen_booth_visits_booth check (booth in ('candle','rice','ocdao'));
+
+create or replace function public.anyen_booth_visit(p_booth text) returns boolean language plpgsql security definer set search_path to ''
+as $$
+begin
+ if auth.uid() is null or public.anyen_my_email() is null then return false; end if;
+ if p_booth not in ('candle','rice','ocdao') then return false; end if;
+ insert into public.anyen_booth_visits(booth,user_id) values (p_booth, auth.uid()) on conflict do nothing;
+ return true;
+end $$;
+revoke execute on function public.anyen_booth_visit(text) from public, anon;
+grant execute on function public.anyen_booth_visit(text) to authenticated;

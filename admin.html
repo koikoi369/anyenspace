@@ -74,11 +74,15 @@ ul.soon{margin:10px 0 0;padding-left:20px;color:var(--mut);font-size:14px}
 
 <div class="view" id="v-main">
 <h1>Quản trị tài khoản</h1>
-<p class="sub">Duyệt nhà trị liệu, quản lý thành viên và quản trị viên. Bạn không xem được nhật ký hay dữ liệu riêng của ai.</p>
+<p class="sub">Duyệt nhà trị liệu, nhà tài trợ, quản lý thành viên và quản trị viên. Bạn không xem được nhật ký hay dữ liệu riêng của ai.</p>
 <div class="tabs" role="tablist">
 <button class="on" data-t="pending" role="tab">Chờ duyệt</button>
 <button data-t="therapists" role="tab">Nhà trị liệu</button>
 <button data-t="members" role="tab">Thành viên</button>
+<button data-t="sponsors" role="tab">Nhà tài trợ</button>
+<button data-t="greets" role="tab">Lời chúc</button>
+<button data-t="wishes" role="tab">Ước nguyện</button>
+<button data-t="gifts" role="tab">Kho quà</button>
 <button data-t="admins" role="tab">Admin</button>
 <button data-t="log" role="tab">Nhật ký</button>
 </div>
@@ -90,17 +94,24 @@ ul.soon{margin:10px 0 0;padding-left:20px;color:var(--mut);font-size:14px}
 <button class="btn" type="submit">Thêm admin</button>
 <p class="note">Người đó cần đăng ký và xác thực email này thì quyền mới có hiệu lực.</p>
 </form>
+<form class="card" id="addSponsor" hidden novalidate>
+<label class="f" style="margin-top:0">Email nhà tài trợ<input type="email" id="spEmail" placeholder="email@vidu.com"></label>
+<label class="f">Tên đơn vị hoặc thương hiệu<input type="text" id="spOrgName" maxlength="80"></label>
+<button class="btn" type="submit">Tạo tài khoản nhà tài trợ</button>
+<p class="note">Email đã có tài khoản: thành nhà tài trợ ngay. Email chưa có: Làng Yên giữ lời mời, người đó đăng ký bằng đúng email này là xong. Admin và nhà trị liệu cũng có thể là nhà tài trợ. Link mời nhà tài trợ tự đăng ký: <a id="spLink" href="account.html?nha-tai-tro"></a></p>
+</form>
 </div>
 </div>
 
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
+<script src="js/qua-quan-ly.js?v=eca0f774"></script>
 <script>
 (function(){
 'use strict';
 var $=function(s){return document.querySelector(s)};
 var $$=function(s){return Array.prototype.slice.call(document.querySelectorAll(s))};
-var cfg=window.ANYEN_CONFIG||{},client=null,cur='pending',me=null;
+var cfg=window.ANYEN_CONFIG||{},client=null,cur='pending',me=null,gStar=false,booths=null,spSum=null,spInv={};
 function show(id){$$('.view').forEach(function(v){v.classList.toggle('on',v.id==='v-'+id)})}
 function msg(type,text){var el=$('#aMsg');el.className='msg'+(type?' '+type:'');el.textContent=text||''}
 function err(e){return (e&&e.message)||String(e||'Có lỗi xảy ra')}
@@ -108,7 +119,7 @@ function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cl
 function fmt(d){try{return new Date(d).toLocaleString('vi-VN')}catch(_){return ''}}
 async function rpc(name,args){var r=await client.rpc(name,args||{});if(r.error)throw r.error;return r.data}
 var TS={none:'Thành viên',pending:'Chờ duyệt',approved:'Nhà trị liệu',rejected:'Chưa được duyệt',suspended:'Tạm khóa trị liệu'};
-async function act(fn,okText){msg();try{await fn();msg('ok',okText||'Đã cập nhật.');await load()}catch(e){msg('err',err(e))}}
+async function act(fn,okText){msg();try{await fn();msg('ok',(typeof okText==='function'?okText():okText)||'Đã cập nhật.');await load()}catch(e){msg('err',err(e))}}
 function ask(text){var r=window.prompt(text,'');return r===null?null:r.trim()}
 function btn(label,cls,fn){var b=el('button','sm '+(cls||''),label);b.type='button';b.onclick=fn;return b}
 
@@ -136,15 +147,81 @@ function card(p){
  }else a.appendChild(el('span','em','Tài khoản quản trị, không thể thay đổi tại đây.'));
  d.appendChild(a);return d;
 }
+var SS={invited:'Đã mời · chờ đăng ký',pending:'Chờ duyệt nhà tài trợ',approved:'Nhà tài trợ',rejected:'Chưa được duyệt',suspended:'Tạm khoá nhà tài trợ'};
+function sponsorCard(p){
+ var d=el('div','row'),id=p.user_id,st=p.status;
+ d.appendChild(el('h3','',p.org_name));
+ d.appendChild(el('div','em',(p.display_name?p.display_name+' · ':'')+(p.email||'')));
+ var b=el('div');b.appendChild(el('span','bd'+(st==='approved'?' g':st==='pending'?'':' r'),SS[st]||st));
+ if(p.is_admin_email)b.appendChild(el('span','bd g','Admin'));if(p.therapist_status==='approved')b.appendChild(el('span','bd g','Nhà trị liệu'));d.appendChild(b);
+ if(p.website){var w=el('p');var a0=el('a','',p.website);a0.href=p.website;a0.target='_blank';a0.rel='noopener noreferrer';w.appendChild(a0);d.appendChild(w)}
+ if(p.contact)d.appendChild(el('p','','Liên hệ: '+p.contact));
+ if(p.intro)d.appendChild(el('p','',p.intro));
+ if(p.status_reason)d.appendChild(el('p','','Ghi chú: '+p.status_reason));
+ d.appendChild(el('div','em','Đăng ký: '+fmt(p.created_at)));
+ var a=el('div','acts');
+ if(spSum&&id){var gs=spSum[id];d.appendChild(el('p','',gs?('🎁 Kho quà: '+gs.items+' món · còn '+gs.remaining+' · đã tặng '+(gs.pending+gs.opened)+' ('+gs.opened+' đã nhận, '+gs.pending+' chưa nhận)'):'🎁 Chưa có quà trong kho.'));
+  if(gs)a.appendChild(btn('Xem kho và danh sách nhận quà','',function(){var t=document.querySelector('.tabs button[data-t="gifts"]');if(t)t.click()}))}
+ if(p.email&&window.anyenGiftUI){var last=spInv[(p.email||'').toLowerCase()];
+  a.appendChild(btn('✉️ Gửi lời mời'+(last?' lại':''),'',function(){if(!confirm('Gửi thư mời tới '+p.email+'?'))return;msg();window.anyenGiftUI.invite(client,p.email).then(function(){msg('ok','Đã gửi thư mời tới '+p.email+'.');load()},function(e){msg('err',e.message||String(e))})}));
+  if(last)a.appendChild(el('span','em','Đã gửi thư mời: '+fmt(last)))}
+ if(st==='invited'){d.lastChild.textContent='Mời lúc: '+fmt(p.created_at);d.appendChild(el('p','','Người này đăng ký và xác thực đúng email trên là thành nhà tài trợ, không cần duyệt thêm.'));
+  a.appendChild(btn('Huỷ lời mời','dan',function(){if(!confirm('Huỷ lời mời '+p.email+'?'))return;act(function(){return rpc('anyen_admin_revoke_sponsor_invite',{p_email:p.email})},'Đã huỷ lời mời.')}));d.appendChild(a);return d}
+ function set(s2,ok,q){return function(){var r=null;if(q){r=ask(q);if(r===null)return}act(function(){return rpc('anyen_admin_set_sponsor_status',{p_user:id,p_status:s2,p_reason:r||null})},ok)}}
+ if(st!=='approved')a.appendChild(btn(st==='suspended'?'Mở lại':'Duyệt nhà tài trợ','pri',set('approved','Đã duyệt.')));
+ if(st==='pending')a.appendChild(btn('Từ chối','dan',set('rejected','Đã từ chối.','Lý do từ chối (người đó sẽ thấy):')));
+ if(st==='approved')a.appendChild(btn('Tạm khoá','dan',set('suspended','Đã tạm khoá.','Lý do tạm khoá:')));
+ if(st==='approved'&&booths){/* gắn gian hàng ở Hội Chợ Xứ Yên: nhà tài trợ thấy người đã tham gia hoạt động ở gian đó để gửi quà cảm ơn */
+  var sel=el('select');sel.setAttribute('aria-label','Gian hàng');sel.style.cssText='min-height:36px;border-radius:999px;padding:0 10px;background:transparent;color:inherit;border:1px solid var(--line)';
+  [['','Chưa gắn gian hàng'],['candle','Gian Ann Candle'],['rice','Gian MsSlim'],['ocdao','Gian Ốc đảo cảm xúc'],['pines','Gian PINES'],['pottery','Gian Halan Cham']].forEach(function(o){var op=el('option','',o[1]);op.value=o[0];op.style.color='#111';sel.appendChild(op)});
+  sel.value=booths[id]||'';sel.onchange=function(){act(function(){return rpc('anyen_admin_set_sponsor_booth',{p_user:id,p_booth:sel.value})},'Đã gắn gian hàng.')};a.appendChild(sel)}
+ d.appendChild(a);return d;
+}
 function emptyMsg(t){$('#list').appendChild(el('div','empty',t))}
 async function load(){
- var L=$('#list');L.textContent='';$('#addAdmin').hidden=cur!=='admins';$('#searchRow').hidden=!(cur==='members'||cur==='therapists');
+ var L=$('#list');L.textContent='';$('#addAdmin').hidden=cur!=='admins';$('#addSponsor').hidden=cur!=='sponsors';$('#searchRow').hidden=!(cur==='members'||cur==='therapists');
  try{
   if(cur==='admins'){
    var ad=await rpc('anyen_admin_list_admins');
    ad.forEach(function(a){var d=el('div','row');d.appendChild(el('h3','',a.email));d.appendChild(el('span','bd'+(a.is_root?' g':''),a.is_root?'Admin gốc (không thể gỡ)':'Admin'));
     if(!a.is_root){var ac=el('div','acts');ac.appendChild(btn('Gỡ quyền admin','dan',function(){if(!confirm('Gỡ quyền admin của '+a.email+'?'))return;act(function(){return rpc('anyen_admin_remove_admin',{p_email:a.email})},'Đã gỡ.')}));d.appendChild(ac)}
     L.appendChild(d)});return;
+  }
+  if(cur==='sponsors'){
+   var sp=await rpc('anyen_admin_list_sponsors',{p_filter:'all'});
+   if(!sp.length)return emptyMsg('Chưa có nhà tài trợ nào.');
+   try{booths=await rpc('anyen_admin_sponsor_booths')||{}}catch(e){booths=null}
+   try{spSum=await rpc('anyen_admin_sponsor_gift_summary')||{}}catch(e){spSum=null}
+   try{spInv=await rpc('anyen_admin_invite_log')||{}}catch(e){spInv={}}
+   if(window.anyenGiftUI){var ch=el('div');L.appendChild(ch);window.anyenGiftUI.campaign(ch,client)}
+   sp.forEach(function(p){L.appendChild(sponsorCard(p))});return;
+  }
+  if(cur==='greets'){/* Cây thông lời chúc ở Xứ Yên: lời chúc người chơi gửi người thương. Đánh dấu để chọn trao quà sau mùa lễ hội (người chơi không được báo trước) */
+   var gb=el('div','acts');gb.appendChild(btn(gStar?'Xem tất cả':'Chỉ xem đã đánh dấu','',function(){gStar=!gStar;load()}));L.appendChild(gb);
+   var gr;try{gr=await rpc('anyen_admin_list_greetings',{p_starred:gStar,p_limit:1000})}catch(e){return emptyMsg('Chưa đọc được lời chúc. Hãy chạy supabase_greetings.sql trong Supabase SQL Editor.')}
+   if(!gr.length)return emptyMsg(gStar?'Chưa đánh dấu lời chúc nào.':'Chưa có lời chúc nào.');
+   L.appendChild(el('p','note',gr.length+' lời chúc'+(gStar?' đã đánh dấu':'')+', mới nhất ở trên.'));
+   gr.forEach(function(g){var d=el('div','row');d.appendChild(el('h3','',(g.starred?'★ ':'')+'“'+g.pick+'”'+(g.to_name?' gửi '+g.to_name:'')));
+    if(g.message)d.appendChild(el('p','',g.message));
+    d.appendChild(el('div','em','Người gửi: '+(g.display_name||g.name||'Khách Yên')+(g.email?' · '+g.email:' · khách, chưa đăng nhập email')));
+    d.appendChild(el('div','em',fmt(g.created_at)));
+    var ac=el('div','acts');ac.appendChild(btn(g.starred?'Bỏ đánh dấu':'☆ Đánh dấu chọn',g.starred?'':'pri',function(){act(function(){return rpc('anyen_admin_star_greeting',{p_id:g.id,p_on:!g.starred})},g.starred?'Đã bỏ đánh dấu.':'Đã đánh dấu.')}));d.appendChild(ac);L.appendChild(d)});return;
+  }
+  if(cur==='wishes'){/* Cây thông ước nguyện ở hội chợ Xứ Yên: ước nguyện của người chơi đã đăng nhập bằng email, để tặng quà từ kho quà Làng Yên */
+   var ws;try{ws=await rpc('anyen_admin_list_wishes',{p_filter:'all'})}catch(e){return emptyMsg('Chưa đọc được ước nguyện. Hãy chạy supabase_gifts.sql trong Supabase SQL Editor.')}
+   if(!ws.length)return emptyMsg('Chưa có ước nguyện nào.');
+   var WS={pending:'Chờ tặng quà',approved:'Đã tặng quà',declined:'Không tặng'};
+   L.appendChild(el('p','note',ws.length+' ước nguyện. Mỗi tài khoản giữ một ước nguyện mới nhất.'));
+   ws.forEach(function(w){var d=el('div','row');d.appendChild(el('h3','',w.wish));d.appendChild(el('div','em',(w.display_name||'(chưa đặt tên)')+' · '+(w.email||'')));
+    var b=el('div');b.appendChild(el('span','bd'+(w.status==='approved'?' g':w.status==='declined'?' r':''),WS[w.status]||w.status));if(w.holding)b.appendChild(el('span','bd g',w.holding.gift+' · '+w.holding.giver));d.appendChild(b);
+    d.appendChild(el('div','em','Cập nhật: '+fmt(w.updated_at)));
+    var slot=el('div'),ac=el('div','acts');
+    if(!w.holding)ac.appendChild(btn('🎁 Trao quà','pri',function(){window.anyenGiftUI.award(slot,client,w.user_id,{admin:true,onDone:load})}));
+    if(w.status==='pending')ac.appendChild(btn('Không tặng','',function(){act(function(){return rpc('anyen_admin_decline_wish',{p_user:w.user_id})},'Đã ghi là không tặng.')}));
+    d.appendChild(ac);d.appendChild(slot);L.appendChild(d)});return;
+  }
+  if(cur==='gifts'){/* Kho quà chung: admin nhập quà, số lượng, mã e-voucher. Nhà tài trợ quản lý kho riêng ở trang cá nhân */
+   await window.anyenGiftUI.stock(L,client,{admin:true});return;
   }
   if(cur==='log'){
    var lg=await rpc('anyen_admin_list_log',{p_limit:80});
@@ -161,6 +238,8 @@ async function load(){
 $$('.tabs button').forEach(function(b){b.onclick=function(){$$('.tabs button').forEach(function(x){x.classList.toggle('on',x===b)});cur=b.dataset.t;msg();load()}});
 $('#qBtn').onclick=load;$('#q').onkeydown=function(e){if(e.key==='Enter'){e.preventDefault();load()}};
 $('#addAdmin').onsubmit=function(e){e.preventDefault();var v=$('#newAdmin').value.trim();if(!v)return;act(function(){return rpc('anyen_admin_add_admin',{p_email:v}).then(function(){$('#newAdmin').value=''})},'Đã thêm admin.')};
+$('#addSponsor').onsubmit=function(e){e.preventDefault();var v=$('#spEmail').value.trim(),o=$('#spOrgName').value.trim();if(!v||!o)return msg('err','Hãy nhập email và tên đơn vị.');var done='Đã cấp quyền nhà tài trợ.';act(function(){return rpc('anyen_admin_grant_sponsor',{p_email:v,p_org:o}).then(function(r){if(r&&r.status==='invited')done='Đã tạo lời mời. Khi '+v+' đăng ký và xác thực email, tài khoản là nhà tài trợ ngay.';$('#spEmail').value='';$('#spOrgName').value=''})},function(){return done})};
+(function(){var u=new URL('account.html?nha-tai-tro',location.href).href;$('#spLink').textContent=u;$('#spLink').href=u})();
 (async function(){
  var create=window.supabase&&window.supabase.createClient;
  if(!cfg.supabaseUrl||!cfg.publishableKey||!create){$('#denyText').textContent='Chưa cấu hình kết nối.';show('deny');return}
