@@ -35,7 +35,7 @@
   function scene(g){
     if(document.getElementById('qgsScene'))return;
     const santa=g.giver===SANTA;
-    const wrap=el('div','position:fixed;inset:0;z-index:9000;background:radial-gradient(circle at 50% 35%,#1d3550,#0b1422 75%);display:flex;align-items:center;justify-content:center;padding:18px;opacity:0;transition:opacity .8s;font-family:Georgia,serif;overflow:hidden');
+    const wrap=el('div','position:fixed;inset:0;z-index:9000;background:radial-gradient(circle at 50% 35%,#1d3550,#0b1422 75%);display:flex;align-items:center;justify-content:center;padding:18px;opacity:0;transition:opacity .8s;font-family:Cambria,Noto Serif,Georgia,serif;overflow:hidden');
     wrap.id='qgsScene';wrap.setAttribute('role','dialog');wrap.setAttribute('aria-label','Có quà Giáng sinh cho bạn');
     const st=el('style');st.textContent='@keyframes qgsSnow{to{transform:translateY(110vh)}}@keyframes qgsIn{from{transform:translateX(-60vw)}to{transform:none}}@keyframes qgsBox{0%{transform:translateY(-14px) scale(.6);opacity:0}100%{transform:none;opacity:1}}@keyframes qgsGlow{50%{box-shadow:0 0 34px #f3d38a88}}';wrap.append(st);
     for(let i=0;i<40;i++){const f=el('i','position:absolute;top:-10px;left:'+(Math.random()*100)+'%;width:'+(2+Math.random()*4)+'px;height:'+(2+Math.random()*4)+'px;border-radius:50%;background:#fff;opacity:'+(.35+Math.random()*.5)+';animation:qgsSnow '+(6+Math.random()*8)+'s linear '+(-Math.random()*12)+'s infinite');wrap.append(f)}

@@ -17,6 +17,35 @@ window.anyenRetry3D=async function initialize3D(){
   const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,320);camera.position.set(0,7,21);
   const hemiLight=new THREE.HemisphereLight('#f6dfaf','#1b4234',2.1);scene.add(hemiLight);const sun=new THREE.DirectionalLight('#f5c78c',2.4);sun.position.set(-8,19,-8);scene.add(sun);
   const mat=(color,roughness=1)=>new THREE.MeshStandardMaterial({color,roughness,side:THREE.DoubleSide});
+  // 29/11: gộp nhiều vật tĩnh (cùng vật liệu) thành một lưới để vẽ một lần. Bản gốc ẩn đi nhưng vẫn nằm trong cảnh để chạm (tia chạm không xét ẩn hiện).
+  function mergeStatic(objs,parent){const by=new Map(),mm=new THREE.Matrix4(),nm=new THREE.Matrix3(),out=[];for(const g of objs)g.updateMatrixWorld(true);
+    for(const g of objs)g.traverse(o=>{if(!o.isMesh||o.isInstancedMesh||Array.isArray(o.material)||!o.material.visible)return;for(let p=o;p;p=p.parent){if(!p.visible)return;if(p===g)break}const k=o.material;if(!by.has(k))by.set(k,[]);by.get(k).push(o)});
+    for(const [mt,ms] of by){const col=ms.every(o=>o.geometry.attributes.color),uv=!!mt.map&&ms.every(o=>o.geometry.attributes.uv);let nv=0,ni=0;for(const o of ms){const g=o.geometry;nv+=g.attributes.position.count;ni+=g.index?g.index.count:g.attributes.position.count}
+      const P=new Float32Array(nv*3),N=new Float32Array(nv*3),C=col?new Float32Array(nv*3):null,U=uv?new Float32Array(nv*2):null,I=new (nv>65535?Uint32Array:Uint16Array)(ni);let v0=0,i0=0;
+      for(const o of ms){const g=o.geometry,pa=g.attributes.position,na=g.attributes.normal,n=pa.count,e=mm.copy(o.matrixWorld).elements,f=nm.getNormalMatrix(mm).elements,flip=mm.determinant()<0;
+        for(let v=0;v<n;v++){const x=pa.getX(v),y=pa.getY(v),z=pa.getZ(v),q=(v0+v)*3;P[q]=e[0]*x+e[4]*y+e[8]*z+e[12];P[q+1]=e[1]*x+e[5]*y+e[9]*z+e[13];P[q+2]=e[2]*x+e[6]*y+e[10]*z+e[14];
+          if(na){const a=na.getX(v),b=na.getY(v),c=na.getZ(v),nx=f[0]*a+f[3]*b+f[6]*c,ny=f[1]*a+f[4]*b+f[7]*c,nz=f[2]*a+f[5]*b+f[8]*c,l=Math.hypot(nx,ny,nz)||1;N[q]=nx/l;N[q+1]=ny/l;N[q+2]=nz/l}
+          if(C){const ca=g.attributes.color;C[q]=ca.getX(v);C[q+1]=ca.getY(v);C[q+2]=ca.getZ(v)}if(U){U[(v0+v)*2]=g.attributes.uv.getX(v);U[(v0+v)*2+1]=g.attributes.uv.getY(v)}}
+        const ix=g.index,cnt=ix?ix.count:n;for(let i=0;i<cnt;i+=3){const a=ix?ix.getX(i):i,b=ix?ix.getX(i+1):i+1,c=ix?ix.getX(i+2):i+2;I[i0+i]=v0+a;I[i0+i+1]=v0+(flip?c:b);I[i0+i+2]=v0+(flip?b:c)}v0+=n;i0+=cnt}
+      const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(P,3));geo.setAttribute('normal',new THREE.BufferAttribute(N,3));if(C)geo.setAttribute('color',new THREE.BufferAttribute(C,3));if(U)geo.setAttribute('uv',new THREE.BufferAttribute(U,2));geo.setIndex(new THREE.BufferAttribute(I,1));geo.computeBoundingSphere();
+      const m=new THREE.Mesh(geo,mt);(parent||scene).add(m);out.push(m)}
+    for(const g of objs)g.visible=false;return out}
+  // 30/11: gopKhoi(root, srcs, skip): gộp mọi mảnh đứng yên trong srcs (cùng vật liệu) thành một lưới, đặt trong root theo toạ độ của root
+  // nên root di chuyển (du thuyền) thì khối gộp đi theo. Bản gốc ẩn (userData.gopAn) nhưng vẫn ở chỗ cũ để chạm; khối gộp không nhận chạm.
+  // Bỏ qua: kính và vật trong suốt, vật đã ẩn, vật có hàm vẽ riêng, và mọi vật mà skip(vật hoặc cha của nó) trả true. Bản sao ở js/snow3d.js.
+  function gopKhoi(root,srcs,skip){root.updateMatrixWorld(true);const inv=new THREE.Matrix4().copy(root.matrixWorld).invert(),by=new Map(),mm=new THREE.Matrix4(),nm=new THREE.Matrix3(),out=[],OBR=THREE.Object3D.prototype.onBeforeRender;
+    for(const s of srcs)s.traverse(o=>{if(!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||Array.isArray(o.material)||o.morphTargetInfluences||o.onBeforeRender!==OBR)return;const mt=o.material,a=o.geometry.attributes;if(!mt.visible||mt.transparent||!a.position||!a.normal||(mt.map&&!a.uv))return;
+      for(let p=o;p&&p!==root;p=p.parent)if(!p.visible||(skip&&skip(p)))return;const k=mt.id+'|'+o.renderOrder+'|'+!!a.color;if(!by.has(k))by.set(k,[]);by.get(k).push(o)});
+    for(const ms of by.values()){if(ms.length<2)continue;const mt=ms[0].material,col=!!ms[0].geometry.attributes.color,uv=!!mt.map;let nv=0,ni=0;for(const o of ms){const g=o.geometry;nv+=g.attributes.position.count;ni+=g.index?g.index.count:g.attributes.position.count}
+      const P=new Float32Array(nv*3),N=new Float32Array(nv*3),C=col?new Float32Array(nv*3):null,U=uv?new Float32Array(nv*2):null,I=new (nv>65535?Uint32Array:Uint16Array)(ni);let v0=0,i0=0;
+      for(const o of ms){const g=o.geometry,pa=g.attributes.position,na=g.attributes.normal,ca=g.attributes.color,ua=g.attributes.uv,n=pa.count;mm.multiplyMatrices(inv,o.matrixWorld);nm.getNormalMatrix(mm);const e=mm.elements,f=nm.elements,flip=mm.determinant()<0;
+        for(let v=0;v<n;v++){const x=pa.getX(v),y=pa.getY(v),z=pa.getZ(v),q=(v0+v)*3;P[q]=e[0]*x+e[4]*y+e[8]*z+e[12];P[q+1]=e[1]*x+e[5]*y+e[9]*z+e[13];P[q+2]=e[2]*x+e[6]*y+e[10]*z+e[14];
+          const b0=na.getX(v),b1=na.getY(v),b2=na.getZ(v),nx=f[0]*b0+f[3]*b1+f[6]*b2,ny=f[1]*b0+f[4]*b1+f[7]*b2,nz=f[2]*b0+f[5]*b1+f[8]*b2,l=Math.hypot(nx,ny,nz)||1;N[q]=nx/l;N[q+1]=ny/l;N[q+2]=nz/l;
+          if(C){C[q]=ca.getX(v);C[q+1]=ca.getY(v);C[q+2]=ca.getZ(v)}if(U){U[(v0+v)*2]=ua.getX(v);U[(v0+v)*2+1]=ua.getY(v)}}
+        const ix=g.index,cnt=ix?ix.count:n;for(let i=0;i<cnt;i+=3){const a=ix?ix.getX(i):i,b=ix?ix.getX(i+1):i+1,c=ix?ix.getX(i+2):i+2;I[i0+i]=v0+a;I[i0+i+1]=v0+(flip?c:b);I[i0+i+2]=v0+(flip?b:c)}v0+=n;i0+=cnt}
+      const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(P,3));geo.setAttribute('normal',new THREE.BufferAttribute(N,3));if(C)geo.setAttribute('color',new THREE.BufferAttribute(C,3));if(U)geo.setAttribute('uv',new THREE.BufferAttribute(U,2));geo.setIndex(new THREE.BufferAttribute(I,1));geo.computeBoundingSphere();
+      const m=new THREE.Mesh(geo,mt);m.renderOrder=ms[0].renderOrder;m.raycast=()=>{};m.userData.gopKhoi=true;root.add(m);out.push(m);for(const o of ms){o.visible=false;o.userData.gopAn=true}}
+    return out}
   let bayMode=false;
   // 3.8: Bản đồ mở rộng. Phía nam là hồ sen hai cánh, phía bắc là đồi tượng Phật; vành ngoài nâng thành triền thông.
   // terrainHeight() là nguồn duy nhất cho cao độ: lưới mặt đất, người đi, cây và tọa cụ đều đọc từ đây.
@@ -245,7 +274,7 @@ window.addEventListener('anyen-coin',e=>{if(!e.detail?.remote&&!isNearWishLake()
   const glow=c=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.36,side:THREE.DoubleSide,depthWrite:false});
   bAdd(new THREE.RingGeometry(.55,.9,48),glow('#f0cf86'),0,hy+.04,-.36);bAdd(new THREE.RingGeometry(.92,.97,48),glow('#f4dca0'),0,hy+.04,-.37);
   const aura=bAdd(new THREE.RingGeometry(1.25,1.33,56),glow('#e9c77a'),0,1.45,-.42,1,1.25,1);
-  buddha.scale.setScalar(1.2);buddha.position.set(STATUE.x,DAIS_TOP,STATUE.z);shrine.add(buddha);
+  buddha.scale.setScalar(1.2);buddha.position.set(STATUE.x,DAIS_TOP,STATUE.z);shrine.add(buddha);mergeStatic([buddha]);/* 29/11: tượng Phật khoảng 150 mảnh vẽ thành vài lưới theo vật liệu */
   // Bodhi tree behind the shrine.
   const bodhiTree=new THREE.Group();{const bodhi=bodhiTree;bodhi.position.set(0,0,STATUE.z-11.7);const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.45,.75,5,10),wood);trunk.position.y=2.5;bodhi.add(trunk);const bodhiLeaf=mat('#3f6b4c');[[0,7,0,3.2],[-2.4,6.2,.6,2.4],[2.4,6.3,.4,2.5],[0,8.6,-.4,2.3],[-1.2,5.6,1.6,1.9],[1.4,5.7,1.5,1.9]].forEach(([x,y,z,r])=>{const c=new THREE.Mesh(new THREE.IcosahedronGeometry(r,1),bodhiLeaf);c.position.set(x,y,z);c.scale.y=.8;bodhi.add(c)});shrine.add(bodhi)}
   // Shared helpers for the sense houses: oriented footprint test, placement beside a pond, merged vertex-coloured parts.
@@ -264,7 +293,7 @@ window.addEventListener('anyen-coin',e=>{if(!e.detail?.remote&&!isNearWishLake()
     if(cap){q(T[3],T[2],T[1],T[0]);}q(B[0],B[1],B[2],B[3]);const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.computeVertexNormals();return g}
   // Biển tên gỗ sẫm viền vàng gắn lên tường (chữ to, căn giữa).
   function plaqueMesh(text,w,h,pc=['#46321e','#c9a86b','#f6e6bc']){const cv=document.createElement('canvas');cv.width=1024;cv.height=Math.round(1024*h/w);const c=cv.getContext('2d');c.fillStyle=pc[0];c.fillRect(0,0,cv.width,cv.height);c.strokeStyle=pc[1];c.lineWidth=10;c.strokeRect(8,8,cv.width-16,cv.height-16);
-    c.fillStyle=pc[2];c.textAlign='center';c.textBaseline='middle';let fs=Math.floor(cv.height*.56);c.font='bold '+fs+'px Georgia,serif';const tw=c.measureText(text).width;if(tw>cv.width*.88){fs=Math.floor(fs*cv.width*.88/tw);c.font='bold '+fs+'px Georgia,serif'}c.fillText(text,cv.width/2,cv.height/2+2);
+    c.fillStyle=pc[2];c.textAlign='center';c.textBaseline='middle';let fs=Math.floor(cv.height*.56);c.font='bold '+fs+'px Cambria,Noto Serif,Georgia,serif';const tw=c.measureText(text).width;if(tw>cv.width*.88){fs=Math.floor(fs*cv.width*.88/tw);c.font='bold '+fs+'px Cambria,Noto Serif,Georgia,serif'}c.fillText(text,cv.width/2,cv.height/2+2);
     const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;return new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:t}))}
   // 3.7/3.12: Nhà hoa lan, a large glasshouse beside Hồ Sắc, as wide as the pond (11 × 11 m), its door turned toward the pond.
   // Its door opens the Viverse scene "ORCHID hoa lan" full screen; the forest stops rendering while it is open.
@@ -664,8 +693,9 @@ window.addEventListener('anyen-coin',e=>{if(!e.detail?.remote&&!isNearWishLake()
     /* chị dặn không vẽ đèn ở hai sân này: không đèn đá, không đèn thật */
     scene.add(g);nonBo.push(g)}
   // Zig-zag stone stairs up the south face of the hill (no lamps along the paths).
-  {const slabMat=mat('#6c6758'),edgeMat=mat('#5a5749');for(let i=0;i<STAIRS.length-1;i++){const [ax,az]=STAIRS[i],[bx,bz]=STAIRS[i+1],len=Math.hypot(bx-ax,bz-az),yaw=Math.atan2(bx-ax,bz-az);
-      for(let t=0;t<=len;t+=.62){const x=ax+(bx-ax)*t/len,z=az+(bz-az)*t/len,slab=new THREE.Mesh(new THREE.BoxGeometry(2.8,.16,.56),slabMat);slab.position.set(x,terrainHeight(x,z)+.06,z);slab.rotation.y=yaw;scene.add(slab)}}
+  {const slabMat=mat('#6c6758'),edgeMat=mat('#5a5749'),slabs=[];for(let i=0;i<STAIRS.length-1;i++){const [ax,az]=STAIRS[i],[bx,bz]=STAIRS[i+1],len=Math.hypot(bx-ax,bz-az),yaw=Math.atan2(bx-ax,bz-az);
+      for(let t=0;t<=len;t+=.62){const x=ax+(bx-ax)*t/len,z=az+(bz-az)*t/len,slab=new THREE.Mesh(new THREE.BoxGeometry(2.8,.16,.56),slabMat);slab.position.set(x,terrainHeight(x,z)+.06,z);slab.rotation.y=yaw;scene.add(slab);slabs.push(slab)}}
+      gopKhoi(scene,slabs);/* 30/11: các tấm bậc đá lên đồi vẽ thành một khối */
     }
   // Cổng Yên: a plain wooden gate at the south end of the main axis.
   const yenGate=new THREE.Group();{const g=yenGate;g.position.set(0,0,34.2);const post=mat('#5b3d2a'),beam=mat('#6b4a32');for(const x of [-2.4,2.4]){const p=new THREE.Mesh(new THREE.CylinderGeometry(.2,.24,4.4,10),post);p.position.set(x,2.2,0);g.add(p);const foot=new THREE.Mesh(new THREE.CylinderGeometry(.34,.38,.3,10),stone);foot.position.set(x,.15,0);g.add(foot)}
@@ -727,7 +757,7 @@ window.addEventListener('anyen-coin',e=>{if(!e.detail?.remote&&!isNearWishLake()
   const BOAT_LOOP=(()=>{const pts=[[0,-4],[6,-7],[12,-10.5],[19,-11.5],[25.5,-8],[26.5,-1.5],[22,3],[15,3.5],[8,.5],[0,-4],[-8,-8.5],[-15,-11.5],[-22,-11],[-26.5,-6],[-25.5,0],[-19,3.2],[-14,1.4],[-10.5,-1.3],[-6.5,-2]].map(([x,z])=>new THREE.Vector3(x,0,z));
     return new THREE.CatmullRomCurve3(pts,true,'centripetal').getSpacedPoints(300).map(v=>[v.x,v.z])})();
   function loopDistance(x,z){let best=Infinity;for(let i=0;i<BOAT_LOOP.length;i++){const [ax,az]=BOAT_LOOP[i],[bx,bz]=BOAT_LOOP[(i+1)%BOAT_LOOP.length],vx=bx-ax,vz=bz-az,u=Math.max(0,Math.min(1,((x-ax)*vx+(z-az)*vz)/(vx*vx+vz*vz||1)));best=Math.min(best,Math.hypot(ax+vx*u-x,az+vz*u-z))}return best}
-  const flowers=[];
+  const flowers=[],lotusRoot=new THREE.Group();scene.add(lotusRoot);
   const lotusRand=(()=>{let a=0x5e17;return()=>{a=(a+0x6D2B79F5)|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}})();
   for(let i=0,tries=0;i<120&&tries<6000;tries++){const x=(lotusRand()*2-1)*32,z=-4+(lotusRand()*2-1)*12;
     if(lakeSDF(x,z)>-1.4||Math.abs(x)<3.2||loopDistance(x,z)<2.1||Math.hypot(x-BEN_SEN.x,z-3.5)<4.2)continue;/* inside a lobe, clear of the bridge channel and the boat lane */
@@ -736,7 +766,24 @@ window.addEventListener('anyen-coin',e=>{if(!e.detail?.remote&&!isNearWishLake()
     for(let k=0;k<3;k++){const pad=lotusPad(.7+Math.random()*.6);pad.position.set((Math.random()-.5)*1.4,0,(Math.random()-.5)*1.4);clump.add(pad)}
     if(i%2===0){const leaf=raisedLeaf(.45+Math.random()*.4);leaf.position.set(.45,0,-.3);clump.add(leaf)}
     if(i%3!==2){const fl=lotusFlower(.35+Math.random()*.35);fl.position.set(-.2,0,.15);clump.add(fl)}else{const bud=lotusBud(.4+Math.random()*.3);bud.position.set(-.1,0,.1);clump.add(bud)}
-    scene.add(clump);flowers.push(clump)}
+    lotusRoot.add(clump);flowers.push(clump)}
+  // 29/11 (người dùng hỏi "đi đến đâu vẽ đến đó"): 120 khóm sen gồm hơn 3000 mảnh rời, mỗi mảnh một lệnh vẽ, chiếm phần lớn sức vẽ của Rừng Yên.
+  // Gộp các khóm theo ô 8 m thành vài lưới mỗi ô (theo vật liệu, dáng giữ nguyên). Ô có khóm trong vòng 10 m quanh người chơi thì
+  // khẽ nhấp nhô như trước (cả ô cùng nhịp); đi xa thì đứng yên.
+  const LOTUS_TILES=[];{const T=new Map(),mm=new THREE.Matrix4(),nm=new THREE.Matrix3();lotusRoot.updateMatrixWorld(true);
+    for(const c of flowers){const k=Math.floor(c.position.x/8)+','+Math.floor(c.position.z/8);let t=T.get(k);if(!t){t={cl:[],by:new Map(),near:false,ms:[]};T.set(k,t)}t.cl.push(c);
+      c.traverse(o=>{if(!o.isMesh||!o.visible)return;let b=t.by.get(o.material);if(!b){b=[];t.by.set(o.material,b)}b.push(o)})}
+    for(const t of T.values()){for(const [mt,ms] of t.by){const col=ms.every(o=>o.geometry.attributes.color);let nv=0,ni=0;for(const o of ms){const g=o.geometry;nv+=g.attributes.position.count;ni+=g.index?g.index.count:g.attributes.position.count}
+        const P=new Float32Array(nv*3),N=new Float32Array(nv*3),C=col?new Float32Array(nv*3):null,I=new (nv>65535?Uint32Array:Uint16Array)(ni);let v0=0,i0=0;
+        for(const o of ms){const g=o.geometry,pa=g.attributes.position,na=g.attributes.normal,n=pa.count,e=mm.copy(o.matrixWorld).elements,f=nm.getNormalMatrix(mm).elements,flip=mm.determinant()<0;
+          for(let v=0;v<n;v++){const x=pa.getX(v),y=pa.getY(v),z=pa.getZ(v),q=(v0+v)*3;P[q]=e[0]*x+e[4]*y+e[8]*z+e[12];P[q+1]=e[1]*x+e[5]*y+e[9]*z+e[13];P[q+2]=e[2]*x+e[6]*y+e[10]*z+e[14];
+            const a=na.getX(v),b=na.getY(v),cc=na.getZ(v),nx=f[0]*a+f[3]*b+f[6]*cc,ny=f[1]*a+f[4]*b+f[7]*cc,nz=f[2]*a+f[5]*b+f[8]*cc,l=Math.hypot(nx,ny,nz)||1;N[q]=nx/l;N[q+1]=ny/l;N[q+2]=nz/l;
+            if(C){const ca=g.attributes.color;C[q]=ca.getX(v);C[q+1]=ca.getY(v);C[q+2]=ca.getZ(v)}}
+          const ix=g.index,cnt=ix?ix.count:n;for(let i=0;i<cnt;i+=3){const a=ix?ix.getX(i):i,b=ix?ix.getX(i+1):i+1,cc=ix?ix.getX(i+2):i+2;I[i0+i]=v0+a;I[i0+i+1]=v0+(flip?cc:b);I[i0+i+2]=v0+(flip?b:cc)}v0+=n;i0+=cnt}
+        const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(P,3));geo.setAttribute('normal',new THREE.BufferAttribute(N,3));if(C)geo.setAttribute('color',new THREE.BufferAttribute(C,3));geo.setIndex(new THREE.BufferAttribute(I,1));geo.computeBoundingSphere();
+        const m=new THREE.Mesh(geo,mt);lotusRoot.add(m);t.ms.push(m)}
+      t.by=null;for(const c of t.cl)c.visible=false;t.i=LOTUS_TILES.length;LOTUS_TILES.push(t)}}
+  const lotusTiles=t0=>{for(const t of LOTUS_TILES){let n=false;for(const c of t.cl)if(nearObj(c)){n=true;break}if(n||t.near){const y=n?Math.sin(t0*.8+t.i*1.7)*.02:0;for(const m of t.ms)m.position.y=y}t.near=n}};
   // 3.15: Ba thuyền ngắm cảnh trên hồ sen. Thuyền neo ở Bến Sen (cầu gỗ bờ nam, phía tây cầu vòm). Chạm thuyền để lên;
   // thuyền tự đi một vòng hình số 8 qua hai cánh hồ, chui gầm cầu vòm hai lần, rồi về đúng chỗ neo. Mỗi thuyền một người;
   // thuyền đang có người thì người khác thấy thuyền đi trên hồ và chờ chiếc khác.
@@ -751,14 +798,15 @@ window.addEventListener('anyen-coin',e=>{if(!e.detail?.remote&&!isNearWishLake()
    return {group:g};}
   // Bến Sen: a wooden pier from the south shore into the west lobe; three moorings, two on its west side, one on the east.
   const BOAT_SLOTS=[{x:-10.75,z:4.7,land:[-9.4,4.7]},{x:-10.75,z:1.9,land:[-9.4,1.9]},{x:-7.25,z:3.2,land:[-8.6,3.2]}];
-  {const deckM=mat('#684a31'),postM=mat('#5a3a2a'),len=BEN_SEN.z1-BEN_SEN.z0;
+  {const deckM=mat('#684a31'),postM=mat('#5a3a2a'),plankM=mat('#624a33'),len=BEN_SEN.z1-BEN_SEN.z0,benN=scene.children.length;
     const deck=new THREE.Mesh(new THREE.BoxGeometry(BEN_SEN.w,.14,len),deckM);deck.position.set(BEN_SEN.x,.18,(BEN_SEN.z0+BEN_SEN.z1)/2);scene.add(deck);
-    for(let z=BEN_SEN.z0+.25;z<BEN_SEN.z1;z+=.45){const plank=new THREE.Mesh(new THREE.BoxGeometry(BEN_SEN.w+.04,.02,.05),mat('#624a33'));plank.position.set(BEN_SEN.x,.26,z);scene.add(plank)}
+    for(let z=BEN_SEN.z0+.25;z<BEN_SEN.z1;z+=.45){const plank=new THREE.Mesh(new THREE.BoxGeometry(BEN_SEN.w+.04,.02,.05),plankM);plank.position.set(BEN_SEN.x,.26,z);scene.add(plank)}
     for(let z=BEN_SEN.z0+.2;z<BEN_SEN.z1-1.5;z+=1.5)for(const s of [-1,1]){const p=new THREE.Mesh(new THREE.CylinderGeometry(.08,.09,1.4,6),postM);p.position.set(BEN_SEN.x+s*(BEN_SEN.w/2+.05),-.2,z);scene.add(p)}
     for(const s of BOAT_SLOTS){const bol=new THREE.Mesh(new THREE.CylinderGeometry(.09,.11,.5,8),postM);bol.position.set(s.land[0]+(s.x<BEN_SEN.x?-.6:.6),.4,s.z);scene.add(bol)}
     const cv=document.createElement('canvas');cv.width=512;cv.height=128;const cx=cv.getContext('2d');cx.fillStyle='#3a2b1f';cx.fillRect(0,0,512,128);cx.strokeStyle='#c8a96a';cx.lineWidth=6;cx.strokeRect(6,6,500,116);cx.fillStyle='#f4e2b9';cx.font='bold 54px sans-serif';cx.textAlign='center';cx.textBaseline='middle';cx.fillText('🚣 BẾN SEN',256,66);
     const tex=new THREE.CanvasTexture(cv);tex.colorSpace=THREE.SRGBColorSpace;const board=new THREE.Mesh(new THREE.PlaneGeometry(1.8,.45),new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide}));board.position.set(BEN_SEN.x,1.6,BEN_SEN.z1-.3);scene.add(board);
-    for(const s of [-1,1]){const p=new THREE.Mesh(new THREE.CylinderGeometry(.05,.06,1.6,6),postM);p.position.set(BEN_SEN.x+s*.8,.8,BEN_SEN.z1-.32);scene.add(p)}}
+    for(const s of [-1,1]){const p=new THREE.Mesh(new THREE.CylinderGeometry(.05,.06,1.6,6),postM);p.position.set(BEN_SEN.x+s*.8,.8,BEN_SEN.z1-.32);scene.add(p)}
+    gopKhoi(scene,scene.children.slice(benN));/* 30/11: sàn, ván, cọc Bến Sen vẽ thành vài khối (biển chữ giữ riêng) */}
   const boats=BOAT_SLOTS.map((s,i)=>{const b={...makeBoat(),i,slot:s,busy:false};b.group.position.set(s.x,.02,s.z);b.group.rotation.y=Math.PI-Math.PI/2;b.group.traverse(o=>o.userData.boatIndex=i);scene.add(b.group);return b});
   let boatRide=null,pendingBoat=null;
   const onBoat=()=>!!boatRide&&(boatRide.phase==='row'||boatRide.phase==='pause');
@@ -1193,6 +1241,7 @@ window.addEventListener('anyen-coin',e=>{if(!e.detail?.remote&&!isNearWishLake()
     const group=buildCushion(ring<2?'zabuton':'lotus');group.position.set(x,HILL.top+TERRACE_TOP,z);group.rotation.y=a;const base=group.userData.base;
     scene.add(group);cushions.push({x,z,mesh:base,inner,group});
   });
+  mergeStatic(cushions.map(c=>c.group));/* 29/11: 47 tọa cụ (khoảng 300 mảnh) vẽ thành vài lưới; chạm tọa cụ để ngồi vẫn như cũ */
   let previousActivity='idle',pendingSeat=null,occupiedPositions=[];
   function seatDistance(s){return Math.hypot(s.x-mePosition.x,s.z-mePosition.z)}
   function seatAvailable(s){return !occupiedPositions.some(p=>Math.hypot(p.x-s.x,p.z-s.z)<.8 || (Number.isFinite(p.seatX)&&Math.hypot(p.seatX-s.x,p.seatZ-s.z)<.7));}
@@ -1355,7 +1404,7 @@ window.addEventListener('anyen-coin',e=>{if(!e.detail?.remote&&!isNearWishLake()
   window.anyenCachedText=cachedText;
   /* Trang lite: tải trước song song phần cần cho nơi vừa chọn (xếp sò/đá: mã vịnh + dữ liệu; vào nhà: mã phòng) trong lúc dựng 3D */
   if(window.anyenLite){if(window.anyenPendingBay||window.__liteWant==='bay'){loadBayModule().catch(()=>{});cachedText('data/world-halong_bay.json?v=1f1c8525').catch(()=>{})}}
-  function loadBayModule(){if(bayModuleP)return bayModuleP;bayModuleP=cachedText('js/bay3d.js?v=f81576b9').then(code=>{eval(code+'\n//# sourceURL=bay3d.js');if(!bayModuleReady)throw Error('bay module')}).catch(e=>{bayModuleP=null;throw e});return bayModuleP}
+  function loadBayModule(){if(bayModuleP)return bayModuleP;bayModuleP=cachedText('js/bay3d.js?v=eb18d491').then(code=>{eval(code+'\n//# sourceURL=bay3d.js');if(!bayModuleReady)throw Error('bay module')}).catch(e=>{bayModuleP=null;throw e});return bayModuleP}
   window.anyenLoadBay=loadBayModule;
   {const pre=()=>{if(!bayModuleP&&!window.anyenLite)loadBayModule().catch(()=>{});/* lite: không tải sẵn Vịnh Yên */if(!roomsP)loadRoomsModule().catch(()=>{})};const idle=window.requestIdleCallback||(f=>setTimeout(f,1));
    const later=()=>setTimeout(()=>idle(pre,{timeout:8000}),6000);if(document.body.classList.contains('immersive'))later();else window.addEventListener('anyen-3d-enter',later,{once:true});
@@ -1668,20 +1717,26 @@ window.addEventListener('anyen-coin',e=>{if(!e.detail?.remote&&!isNearWishLake()
       const dth=Math.abs(Math.atan2(Math.sin(th-th0),Math.cos(th-th0))),score=ok/n-.2*dth/Math.PI;if(!best||score>best.score)best={score,th}}
     const th=best.th,rm=(BED_IN+BED_OUT)/2,R=BED_OUT+.8;/* đứng hái ở mép ngoài, giữa cung */
     return {...g,lx:l.x,lz:l.z,th,bx:l.x+Math.cos(th)*rm,bz:l.z+Math.sin(th)*rm,x:l.x+Math.cos(th)*R,z:l.z+Math.sin(th)*R,free:bedFree}});
-  {const rnd=seededRandom(9090),m4=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),v=new THREE.Vector3(),sc=new THREE.Vector3(),rockGeo=new THREE.DodecahedronGeometry(1,0),rockM=new THREE.MeshStandardMaterial({color:'#8d8a7d',roughness:.95,flatShading:true}),moundM=mat('#315c35');
+  {const rnd=seededRandom(9090),m4=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),v=new THREE.Vector3(),sc=new THREE.Vector3(),rockGeo=new THREE.DodecahedronGeometry(1,0),rockM=new THREE.MeshStandardMaterial({color:'#8d8a7d',roughness:.95,flatShading:true}),moundM=mat('#315c35'),bushCol=new THREE.Color('#3d7a3a'),gardenMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.7,side:THREE.DoubleSide});
+    // bakeColored([[hình, ma trận, màu hoặc null (dùng màu sẵn trên hình)], ...]): gộp thành một hình có màu theo đỉnh
+    const bakeColored=L=>{let n=0;for(const [g] of L)n+=g.attributes.position.count;const P=new Float32Array(n*3),N=new Float32Array(n*3),C=new Float32Array(n*3),nm=new THREE.Matrix3(),pv=new THREE.Vector3(),nv=new THREE.Vector3();let o=0;
+      for(const [g,m,c] of L){const pa=g.attributes.position,na=g.attributes.normal,ca=g.attributes.color,k=pa.count;nm.getNormalMatrix(m);
+        for(let i=0;i<k;i++){pv.fromBufferAttribute(pa,i).applyMatrix4(m);nv.fromBufferAttribute(na,i).applyMatrix3(nm).normalize();const t=(o+i)*3;P[t]=pv.x;P[t+1]=pv.y;P[t+2]=pv.z;N[t]=nv.x;N[t+1]=nv.y;N[t+2]=nv.z;if(c){C[t]=c.r;C[t+1]=c.g;C[t+2]=c.b}else if(ca){C[t]=ca.getX(i);C[t+1]=ca.getY(i);C[t+2]=ca.getZ(i)}else{C[t]=C[t+1]=C[t+2]=1}}o+=k}
+      const idx=[];o=0;for(const [g,m] of L){const k=g.attributes.position.count,ix=g.index,flip=m.determinant()<0;if(ix){for(let i=0;i<ix.count;i+=3){const a=ix.getX(i),b=ix.getX(i+1),c=ix.getX(i+2);idx.push(o+a,o+(flip?c:b),o+(flip?b:c))}}else{for(let i=0;i<k;i+=3)idx.push(o+i,o+(flip?i+2:i+1),o+(flip?i+1:i+2))}o+=k}
+      const out=new THREE.BufferGeometry();out.setAttribute('position',new THREE.BufferAttribute(P,3));out.setAttribute('normal',new THREE.BufferAttribute(N,3));out.setAttribute('color',new THREE.BufferAttribute(C,3));out.setIndex(n>65535?new THREE.Uint32BufferAttribute(idx,1):new THREE.Uint16BufferAttribute(idx,1));out.computeBoundingSphere();return out};
     for(const gd of FLOWER_GARDENS){
       if(!gd.pier){const pts=[],N=gd.kind==='lan'?96:84;for(let tries=0;pts.length<N&&tries<5000;tries++){const a=gd.th+(rnd()-.5)*BED_ARC*(.96),r=BED_IN+.15+rnd()*(BED_OUT-BED_IN-.3),x=gd.lx+Math.cos(a)*r,z=gd.lz+Math.sin(a)*r;
           if(!gd.free(x,z))continue;if(pts.some(([px,pz])=>Math.hypot(px-x,pz-z)<.32))continue;pts.push([x,z])}
         // dải đất trồng hoa: hình vành khuyên cắt cung, đùn thấp, mép vát; toạ độ theo tâm hồ
         const sh=new THREE.Shape(),S=24,a0=gd.th-BED_ARC/2;for(let k=0;k<=S;k++){const a=a0+k/S*BED_ARC;sh[k?'lineTo':'moveTo'](Math.cos(a)*BED_OUT,-Math.sin(a)*BED_OUT)}for(let k=S;k>=0;k--){const a=a0+k/S*BED_ARC;sh.lineTo(Math.cos(a)*BED_IN,-Math.sin(a)*BED_IN)}
         const mg=new THREE.ExtrudeGeometry(sh,{depth:.12,bevelEnabled:true,bevelThickness:.06,bevelSize:.14,bevelSegments:1,curveSegments:4});mg.rotateX(-Math.PI/2);
-        const mound=new THREE.Mesh(mg,moundM);mound.position.set(gd.lx,terrainHeight(gd.bx,gd.bz)-.03,gd.lz);mound.userData.garden=gd;scene.add(mound);
-        const mesh=new THREE.InstancedMesh(flowerGeo(gd.kind,gd.kind==='sen'?'ground':'lo'),flowerMatLo,Math.max(1,pts.length));pts.forEach(([x,z],i)=>{const s=1.7+rnd()*.6;e.set((rnd()-.5)*.25,rnd()*Math.PI*2,(rnd()-.5)*.25);q.setFromEuler(e);v.set(x,terrainHeight(x,z)+.12,z);sc.set(s,s,s);m4.compose(v,q,sc);mesh.setMatrixAt(i,m4)});
-        mesh.count=pts.length;mesh.instanceMatrix.needsUpdate=true;mesh.frustumCulled=false;mesh.userData.garden=gd;scene.add(mesh);gd.mesh=mesh;
+        const GB=[];/* 30/11: cả vườn (luống đất, hoa, lá, đá) gom thành một khối: một lần vẽ, một vật liệu màu theo đỉnh */GB.push([mg,new THREE.Matrix4().makeTranslation(gd.lx,terrainHeight(gd.bx,gd.bz)-.03,gd.lz),moundM.color]);
+        const fg=flowerGeo(gd.kind,gd.kind==='sen'?'ground':'lo');pts.forEach(([x,z],i)=>{const s=1.7+rnd()*.6;e.set((rnd()-.5)*.25,rnd()*Math.PI*2,(rnd()-.5)*.25);q.setFromEuler(e);v.set(x,terrainHeight(x,z)+.12,z);sc.set(s,s,s);GB.push([fg,new THREE.Matrix4().compose(v,q,sc),null])});
         // lá xanh thấp dưới chân hoa
-        const nb=Math.ceil(pts.length/2),bush=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.2,0),new THREE.MeshStandardMaterial({color:'#3d7a3a',roughness:.9,flatShading:true}),Math.max(1,nb));for(let i=0;i<nb;i++){const [x,z]=pts[i*2];e.set(0,rnd()*6,0);q.setFromEuler(e);v.set(x+(rnd()-.5)*.2,terrainHeight(x,z)+.2,z+(rnd()-.5)*.2);sc.set(1.4,.55,1.4);m4.compose(v,q,sc);bush.setMatrixAt(i,m4)}bush.count=nb;bush.instanceMatrix.needsUpdate=true;bush.userData.garden=gd;scene.add(bush);
+        const nb=Math.ceil(pts.length/2),bushG=new THREE.IcosahedronGeometry(.2,0);for(let i=0;i<nb;i++){const [x,z]=pts[i*2];e.set(0,rnd()*6,0);q.setFromEuler(e);v.set(x+(rnd()-.5)*.2,terrainHeight(x,z)+.2,z+(rnd()-.5)*.2);sc.set(1.4,.55,1.4);GB.push([bushG,new THREE.Matrix4().compose(v,q,sc),bushCol])}
         // hai tảng đá tròn ở hai đầu cung, như trong tranh
-        const rocks=new THREE.InstancedMesh(rockGeo,rockM,2);[[-1,.55],[1,.42]].forEach(([sd,s],i)=>{const a=gd.th+sd*(BED_ARC/2+.06),r=(BED_IN+BED_OUT)/2+.1,x=gd.lx+Math.cos(a)*r,z=gd.lz+Math.sin(a)*r;e.set(rnd()*.3,rnd()*6,0);q.setFromEuler(e);v.set(x,terrainHeight(x,z)+s*.35,z);sc.set(s*1.2,s*.8,s);m4.compose(v,q,sc);rocks.setMatrixAt(i,m4)});rocks.instanceMatrix.needsUpdate=true;scene.add(rocks);
+        [[-1,.55],[1,.42]].forEach(([sd,s],i)=>{const a=gd.th+sd*(BED_ARC/2+.06),r=(BED_IN+BED_OUT)/2+.1,x=gd.lx+Math.cos(a)*r,z=gd.lz+Math.sin(a)*r;e.set(rnd()*.3,rnd()*6,0);q.setFromEuler(e);v.set(x,terrainHeight(x,z)+s*.35,z);sc.set(s*1.2,s*.8,s);GB.push([rockGeo,new THREE.Matrix4().compose(v,q,sc),rockM.color])});
+        const gm=new THREE.Mesh(bakeColored(GB),gardenMat);gm.userData.garden=gd;scene.add(gm);gd.mesh=gm;/* chạm vào vườn: vẫn qua gd.mesh như cũ */
         }
       // a floating flower sign above each garden: tap it to go and pick
       const cv=document.createElement('canvas');cv.width=256;cv.height=256;const cx=cv.getContext('2d');cx.fillStyle='rgba(11,45,40,.82)';cx.beginPath();cx.arc(128,128,112,0,7);cx.fill();cx.strokeStyle='#c8a96a';cx.lineWidth=8;cx.stroke();cx.font='120px serif';cx.textAlign='center';cx.textBaseline='middle';cx.fillText(FLOWER_KINDS[gd.kind].icon,128,138);
@@ -1822,7 +1877,7 @@ window.addEventListener('anyen-coin',e=>{if(!e.detail?.remote&&!isNearWishLake()
   // Các hàm dựng phòng nằm ở js/rooms3d.js, tải khi mở phòng đầu tiên (hoặc lúc rảnh).
   let roomNhaSac,roomChuongGio,roomXongHuong,roomQuanTra,roomTuGia,roomTinhThat,roomXuongGom,roomNhaNiem,roomNhaVanHoa,roomDaoYen,roomDaoThien,roomsReady=false,roomsP=null;
   function __roomsExport(o){roomNhaSac=o.roomNhaSac;roomChuongGio=o.roomChuongGio;roomXongHuong=o.roomXongHuong;roomQuanTra=o.roomQuanTra;roomTuGia=o.roomTuGia;roomTinhThat=o.roomTinhThat;roomXuongGom=o.roomXuongGom;roomNhaNiem=o.roomNhaNiem;roomNhaVanHoa=o.roomNhaVanHoa;roomDaoYen=o.roomDaoYen;roomDaoThien=o.roomDaoThien;roomsReady=true}
-  function loadRoomsModule(){if(roomsP)return roomsP;roomsP=fetch('js/rooms3d.js?v=cb63a3c5').then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.text()}).then(code=>{eval(code);if(!roomsReady)throw Error('rooms module')}).catch(e=>{roomsP=null;throw e});return roomsP}
+  function loadRoomsModule(){if(roomsP)return roomsP;roomsP=fetch('js/rooms3d.js?v=b4092bd7').then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.text()}).then(code=>{eval(code);if(!roomsReady)throw Error('rooms module')}).catch(e=>{roomsP=null;throw e});return roomsP}
   window.anyenLoadRooms=loadRoomsModule;
   /* Link thẳng từ AnSense (index.html?vao=nha-niem …): đặt người trước cửa nhà rồi mở không gian bên trong. */
   /* Trang lite: mở thẳng bên trong nhà (không đi qua cửa, không đổi vị trí ngoài rừng); toạ thiền: đặt ngay lên tọa cụ trước tượng Phật */
@@ -2058,7 +2113,7 @@ window.addEventListener('anyen-coin',e=>{if(!e.detail?.remote&&!isNearWishLake()
     {const cg=new THREE.Group();cg.position.set(1.35,0,-3.0);W.add(cg);const flames=[];[[0,0,.38],[.18,.08,.26],[-.16,.1,.2],[.05,.2,.16]].forEach(([x,z,hh])=>{const c=new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,hh,14),M('#f3e6c6',{roughness:.6}));c.position.set(x,hh/2,z);cg.add(c);const fl=new THREE.Mesh(new THREE.SphereGeometry(.02,8,6),new THREE.MeshBasicMaterial({color:'#ffcf6a'}));fl.scale.y=1.8;fl.position.set(x,hh+.04,z);cg.add(fl);flames.push(fl)});
       const cl=new THREE.PointLight('#ffb866',1.2,2.4,2);cl.position.set(0,.5,.1);cg.add(cl);st.tick.push(t=>{cl.intensity=1.1+Math.sin(t*9)*.12+Math.sin(t*13.7)*.08;flames.forEach((f,i)=>f.scale.y=1.6+Math.sin(t*10+i*2)*.25)})}
     // biển tên Haromy trên cửa sổ
-    {const cv=document.createElement('canvas');cv.width=512;cv.height=96;const c=cv.getContext('2d');c.fillStyle='#8c6646';c.fillRect(0,0,512,96);c.fillStyle='#f6ead0';c.font='italic 600 52px Georgia, serif';c.textAlign='center';c.textBaseline='middle';c.fillText('Haromy',256,50);const tx=new THREE.CanvasTexture(cv);tx.colorSpace=THREE.SRGBColorSpace;
+    {const cv=document.createElement('canvas');cv.width=512;cv.height=96;const c=cv.getContext('2d');c.fillStyle='#8c6646';c.fillRect(0,0,512,96);c.fillStyle='#f6ead0';c.font='italic 600 52px Cambria,Noto Serif,Georgia, serif';c.textAlign='center';c.textBaseline='middle';c.fillText('Haromy',256,50);const tx=new THREE.CanvasTexture(cv);tx.colorSpace=THREE.SRGBColorSpace;
       const sign=new THREE.Mesh(new THREE.PlaneGeometry(1.2,.22),new THREE.MeshBasicMaterial({map:tx}));sign.position.set(0,3.32,-3.36);W.add(sign)}
   }
   // ---------------------------------------------------------------- Quán trà
@@ -2621,7 +2676,7 @@ window.addEventListener('anyen-coin',e=>{if(!e.detail?.remote&&!isNearWishLake()
     }
     if(document.body.classList.contains('immersive')){const near=[...onlineAvatars.values()].some(p=>p.group.position.distanceTo(me.position)<7);document.querySelector('#nearGuest').textContent=near?'Có một khách tham quan gần bạn':'Dạo gần một người để chào'};
     
-    flowers.forEach((f,i)=>{if(nearObj(f))f.position.y=f.userData.y0+Math.sin(t*.8+i)*.02});(window.anyenSmokePuffs||[]).forEach(o=>{if(!nearObj(o.mesh))return;o.mesh.position.x=Math.sin(t*.7+o.phase)*.07;o.mesh.material.opacity=.16+.11*Math.sin(t+o.phase)**2;});(window.anyenFlames||[]).forEach(o=>{if(!nearObj(o.mesh))return;o.mesh.scale.setScalar(.9+.12*Math.sin(t*6+o.phase));});
+    lotusTiles(t);(window.anyenSmokePuffs||[]).forEach(o=>{if(!nearObj(o.mesh))return;o.mesh.position.x=Math.sin(t*.7+o.phase)*.07;o.mesh.material.opacity=.16+.11*Math.sin(t+o.phase)**2;});(window.anyenFlames||[]).forEach(o=>{if(!nearObj(o.mesh))return;o.mesh.scale.setScalar(.9+.12*Math.sin(t*6+o.phase));});
     for(const f of pondAnims)if(!f.l||near10(f.l.x,f.l.z,POND_R*1.3))f(t);
     water.material.color.setHSL(.48,.31,.27+Math.sin(t*.5)*.01);renderer.render(scene,camera)
   }animate();

@@ -7,7 +7,7 @@
 <meta name="description" content="36 câu hỏi chia 4 bộ luân phiên, mỗi lần vào một bộ 9 câu. Nhận gợi ý theo 6 giác quan: một sản phẩm, một việc làm ngay và một trải nghiệm.">
 <meta name="theme-color" content="#04201b">
 <style>
-:root{--bg:#04201b;--bg2:#062a23;--surf:#0a302a;--line:rgba(200,169,106,.28);--ivory:#f4e7c6;--ivory2:#f8ebc9;--mut:#b9c7bd;--mut2:#9fb0a6;--gold:#d8b575;--cta:linear-gradient(135deg,#e0c183,#b8935a);--ink:#1a2a22;--serif:Georgia,"Times New Roman",serif}
+:root{--bg:#04201b;--bg2:#062a23;--surf:#0a302a;--line:rgba(200,169,106,.28);--ivory:#f4e7c6;--ivory2:#f8ebc9;--mut:#b9c7bd;--mut2:#9fb0a6;--gold:#d8b575;--cta:linear-gradient(135deg,#e0c183,#b8935a);--ink:#1a2a22;--serif:Cambria,Noto Serif,Georgia,"Times New Roman",serif}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:radial-gradient(ellipse at 70% -10%,#124236 0%,#062a23 40%,#04201b 100%);background-color:#04201b;color:var(--ivory);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh}
@@ -739,9 +739,9 @@ function cardCanvas(){
  for(var i=0;i<6;i++){x.save();x.translate(W/2,400);x.rotate(i*Math.PI/3);x.fillStyle=SENSES[i].c;x.globalAlpha=.85;x.beginPath();x.moveTo(0,0);x.bezierCurveTo(-90,-70,-90,-190,0,-260);x.bezierCurveTo(90,-190,90,-70,0,0);x.fill();x.restore()}
  x.globalAlpha=1;x.fillStyle='#f2d7a0';x.beginPath();x.arc(W/2,400,26,0,7);x.fill();
  x.fillStyle='#b9c7bd';x.font='34px system-ui,sans-serif';x.fillText('Thể trạng nền',W/2,760);
- x.fillStyle='#f8ebc9';x.font='110px Georgia,serif';x.fillText(b.n,W/2,880);
+ x.fillStyle='#f8ebc9';x.font='110px Cambria,Noto Serif,Georgia,serif';x.fillText(b.n,W/2,880);
  x.fillStyle='#b9c7bd';x.font='34px system-ui,sans-serif';x.fillText('Trạng thái hôm nay',W/2,990);
- x.fillStyle='#f8ebc9';x.font='110px Georgia,serif';x.fillText(s.n,W/2,1110);
+ x.fillStyle='#f8ebc9';x.font='110px Cambria,Noto Serif,Georgia,serif';x.fillText(s.n,W/2,1110);
  x.fillStyle='#9fb0a6';x.font='30px system-ui,sans-serif';x.fillText('anyen.space · Làng Yên',W/2,1250);
  return c;
 }
