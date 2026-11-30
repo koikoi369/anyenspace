@@ -275,7 +275,7 @@ body.snow-open .shell,body.snow-open .scene{visibility:hidden}
     return g}
   const CULL={on:false,L:[],SZ:LOW?120:150,_v:new THREE.Vector3(),_m:new THREE.Matrix4(),_s:new THREE.Sphere()};
   function cullCollect(){sc.updateMatrixWorld(true);const skip=new Set([GRID.xg]);CULL.L=[];
-    for(const o of sc.children){if(skip.has(o)||o.userData.cell||o.isLight||o.isPoints||o.name==='ground')continue;const ms=[],inv=CULL._m.copy(o.matrixWorld).invert(),sph=[];
+    for(const o of sc.children){if(skip.has(o)||o.userData.cell||o.userData.noCull||o.isLight||o.isPoints||o.name==='ground')continue;if(Math.hypot(o.position.x-HILL.x,o.position.z-HILL.z)<22)continue;/* 30/11 (người dùng dặn): khu chùa Tuyết Yên để nguyên như cũ, luôn vẽ */const ms=[],inv=CULL._m.copy(o.matrixWorld).invert(),sph=[];
       o.traverse(q=>{if(!(q.isMesh||q.isSprite||q.isLine))return;ms.push(q);const g=q.geometry;if(!g||!g.attributes||!g.attributes.position)return;if(!g.boundingSphere)g.computeBoundingSphere();const s=g.boundingSphere.clone().applyMatrix4(q.matrixWorld).applyMatrix4(inv);if(isFinite(s.radius))sph.push(s)});
       if(!ms.length||!sph.length)continue;const c=new THREE.Vector3();for(const s of sph)c.add(s.center);c.divideScalar(sph.length);let r=0;for(const s of sph)r=Math.max(r,c.distanceTo(s.center)+s.radius);
       if(r>60)continue;/* núi, trời, mặt hồ: luôn vẽ */CULL.L.push({o,c,r:r+.3,ms,hid:false})}
@@ -1663,14 +1663,14 @@ body.snow-open .shell,body.snow-open .scene{visibility:hidden}
     S.add(C40,'#a2a8af',MX(SBX,.32,SBZ,2.05,.64,2.05));S.add(C40,SNOW,MX(SBX,.65,SBZ,1.98,.03,1.98));for(let k=0;k<16;k++){const a=k/16*Math.PI*2;S.b('#8a9098',SBX+Math.sin(a)*2.06,.32,SBZ+Math.cos(a)*2.06,.05,.6,.04,a)}
     S.reset();L.reset();LA.reset();XL.reset();warmH(...tw(0,6).slice(0,1),y+3.4,tw(0,6)[1],16,18);
     {const p=tw(0,CZ0+1.4);warm(p[0],y+y0+2.3,p[1],5,5)}/* ánh vàng bên trong cửa chiếu lên tượng Phật ngồi (luôn sáng) */
-    {const b=seatedBuddha(bMats(GOLDB)),c=tw(0,CZ0-2.5);b.scale.set(-.62,.62,.62);b.position.set(c[0],y+y0+.43,c[1]);b.rotation.y=TRY;sc.add(b);flat(b)}
+    {const b=seatedBuddha(bMats(GOLDB)),c=tw(0,CZ0-2.5);b.scale.set(-.62,.62,.62);b.position.set(c[0],y+y0+.43,c[1]);b.rotation.y=TRY;b.userData.noCull=true;sc.add(b)}/* 30/11 (người dùng dặn): tượng Phật chùa Tuyết Yên để nguyên như cũ, không gộp, không ẩn khi xa */
     {const g=new THREE.Group(),m=bMats({w:'#f3efe8',w2:'#ebe5db',gd:'#d9b45c'}),A=(geo,mt,x,yy,z,sx=1,sy=1,sz=1)=>{const o=new THREE.Mesh(geo,mt);o.position.set(x,yy,z);o.scale.set(sx,sy,sz);g.add(o);return o};
       A(new THREE.CylinderGeometry(1.5,1.55,.18,40),m.w,0,.09,0);A(new THREE.TorusGeometry(1.5,.025,6,64),m.gd,0,.18,0).rotation.x=Math.PI/2;A(new THREE.CylinderGeometry(1.25,1.3,.12,40),m.w2,0,.24,0);
       A(new THREE.CylinderGeometry(.95,.75,.55,32),m.w,0,.55,0);
       for(let r2=0;r2<2;r2++)for(let k=0;k<14;k++){const a=(k+r2*.5)/14*Math.PI*2,rr=r2?.82:1.08,p=A(new THREE.SphereGeometry(1,14,10),r2?m.w2:m.w,Math.sin(a)*rr,.6+r2*.2,Math.cos(a)*rr,.3,.36,.18);p.rotation.y=a;p.rotation.x=r2?-.25:-.5}
       A(new THREE.TorusGeometry(1.16,.022,6,64),m.gd,0,.78,0).rotation.x=Math.PI/2;A(new THREE.TorusGeometry(.9,.02,6,64),m.gd,0,1.0,0).rotation.x=Math.PI/2;A(new THREE.CylinderGeometry(.82,.86,.08,32),m.w,0,1.0,0);
       const f=standingBuddha();f.scale.set(-1.7,1.7,1.7);/* soi gương: tay phải tượng giơ ấn vô úy (bên trái người nhìn) */f.position.y=1.04;g.add(f);
-      const c=tw(SBX,SBZ);g.position.set(c[0],y+.66,c[1]);g.rotation.y=TRY;sc.add(g);flat(g);
+      const c=tw(SBX,SBZ);g.position.set(c[0],y+.66,c[1]);g.rotation.y=TRY;g.userData.noCull=true;sc.add(g);
       const TB=MX(c[0],y+.66,c[1],1,1,1,0,TRY,0);XL.T=TB;XL.add(ring(1.17,.03),'#ffc760',MX(0,.78,0,1));XL.add(ring(.91,.026),'#ffe2a0',MX(0,1.0,0,1));XL.add(ring(1.52,.03),'#ffc760',MX(0,.19,0,1));XL.reset()}
     // cờ Phật giáo trắng thêu hoa sen vàng hai bên cửa
     {const bm=new THREE.MeshLambertMaterial({map:LOTUS_BANNER(),transparent:true,alphaTest:.5,side:THREE.DoubleSide});for(const s of [-1,1]){const a=s*Math.PI*2/N,m=new THREE.Mesh(new THREE.PlaneGeometry(.95,1.85),bm),p=tw(Math.sin(a)*(R+.1),z0+Math.cos(a)*(R+.1));m.position.set(p[0],y+y0+2.0,p[1]);m.rotation.y=TRY+a;sc.add(m)}}

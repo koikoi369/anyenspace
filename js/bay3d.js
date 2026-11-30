@@ -1198,7 +1198,7 @@
       C.g.updateMatrixWorld(true);for(const m of C.idle.children){m.updateMatrixWorld(true);bx.setFromObject(m,true);const wp=m.getWorldPosition(q);const gwy=g.getWorldPosition(wp).y;m.position.y+=tdTerrainY(C.x+m.position.x,C.z+m.position.z)-.02-(bx.min.y-gwy)}}}
     g.traverse(o=>{if(!o.isMesh)return;let p=o,tag='island';while(p&&p!==g){if(p===house){tag='house';break}if(p===pier){tag='pier';break}if(p===gaz){tag='gaz';break}if(p.userData&&p.userData.medDoor){tag='med';break}p=p.parent}o.userData.tuDao=tag});
     if(TD_ACT.cairn)TD_ACT.cairn.g.traverse(o=>{o.userData.tuDao='cairn'});TD_ACT.bins.forEach((q,k)=>q.g.traverse(o=>{o.userData.tuDao='bin';o.userData.bin=k}));if(TD_ACT.stationMat){TD_ACT.stationMat.userData.tuDao='bin';TD_ACT.stationMat.userData.bin=-1}
-    gopKhoi(g,tdTinh,p=>TD_GAZ_HIDE.includes(p));/* 30/11: cây, bụi hoa, nhà, chòi, cầu tàu, lối đá, đá tảng: hơn 1000 mảnh vẽ thành vài chục khối; mảnh gốc ẩn nhưng vẫn mang nhãn chạm (nhà, cầu tàu, chòi...) */
+    gopKhoi(g,tdTinh,p=>TD_GAZ_HIDE.includes(p)||!!p.userData.medDoor);/* 30/11 (người dùng dặn): Nhà Thiền để nguyên như cũ, không gộp *//* 30/11: cây, bụi hoa, nhà, chòi, cầu tàu, lối đá, đá tảng: hơn 1000 mảnh vẽ thành vài chục khối; mảnh gốc ẩn nhưng vẫn mang nhãn chạm (nhà, cầu tàu, chòi...) */
     bayGroup.add(g);TU_DAO.group=g;bayExtraRocks.push([TU_DAO.x+20,TU_DAO.z,50],[TU_DAO.x-16,TU_DAO.z-32,20],[TU_DAO.x-16,TU_DAO.z+32,20])/* chừa lối vào cầu tàu ngắn ở giữa bờ tây (x≈-44) */}
   // Bấm cầu tàu / đảo / nhà: tàu cập cầu tàu (nếu đang ở xa thì đi tới trước), rồi bước lên đảo.
   // Tạm thời không gian trên đảo dùng chung không gian Tư Gia. Lưu tàu ở cầu tàu, nên tắt đột xuất hay rời đi thì lần sau vào vịnh vẫn đứng ở cầu tàu.

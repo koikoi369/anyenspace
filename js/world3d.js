@@ -18,7 +18,7 @@ window.anyenRetry3D=async function initialize3D(){
   const hemiLight=new THREE.HemisphereLight('#f6dfaf','#1b4234',2.1);scene.add(hemiLight);const sun=new THREE.DirectionalLight('#f5c78c',2.4);sun.position.set(-8,19,-8);scene.add(sun);
   const mat=(color,roughness=1)=>new THREE.MeshStandardMaterial({color,roughness,side:THREE.DoubleSide});
   // 29/11: gộp nhiều vật tĩnh (cùng vật liệu) thành một lưới để vẽ một lần. Bản gốc ẩn đi nhưng vẫn nằm trong cảnh để chạm (tia chạm không xét ẩn hiện).
-  function mergeStatic(objs,parent){const by=new Map(),mm=new THREE.Matrix4(),nm=new THREE.Matrix3(),out=[];for(const g of objs)g.updateMatrixWorld(true);
+  function mergeStatic(objs,parent){const by=new Map(),mm=new THREE.Matrix4(),nm=new THREE.Matrix3(),out=[];for(const g of objs)g.updateWorldMatrix(true,true);/* 30/11: cập nhật cả nhóm cha (vd. shrine nâng lên đỉnh đồi); trước đây chỉ cập nhật từ g xuống nên tượng Phật bị gộp ở cao độ 0, chìm trong đồi */
     for(const g of objs)g.traverse(o=>{if(!o.isMesh||o.isInstancedMesh||Array.isArray(o.material)||!o.material.visible)return;for(let p=o;p;p=p.parent){if(!p.visible)return;if(p===g)break}const k=o.material;if(!by.has(k))by.set(k,[]);by.get(k).push(o)});
     for(const [mt,ms] of by){const col=ms.every(o=>o.geometry.attributes.color),uv=!!mt.map&&ms.every(o=>o.geometry.attributes.uv);let nv=0,ni=0;for(const o of ms){const g=o.geometry;nv+=g.attributes.position.count;ni+=g.index?g.index.count:g.attributes.position.count}
       const P=new Float32Array(nv*3),N=new Float32Array(nv*3),C=col?new Float32Array(nv*3):null,U=uv?new Float32Array(nv*2):null,I=new (nv>65535?Uint32Array:Uint16Array)(ni);let v0=0,i0=0;
@@ -274,7 +274,7 @@ window.addEventListener('anyen-coin',e=>{if(!e.detail?.remote&&!isNearWishLake()
   const glow=c=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.36,side:THREE.DoubleSide,depthWrite:false});
   bAdd(new THREE.RingGeometry(.55,.9,48),glow('#f0cf86'),0,hy+.04,-.36);bAdd(new THREE.RingGeometry(.92,.97,48),glow('#f4dca0'),0,hy+.04,-.37);
   const aura=bAdd(new THREE.RingGeometry(1.25,1.33,56),glow('#e9c77a'),0,1.45,-.42,1,1.25,1);
-  buddha.scale.setScalar(1.2);buddha.position.set(STATUE.x,DAIS_TOP,STATUE.z);shrine.add(buddha);mergeStatic([buddha]);/* 29/11: tượng Phật khoảng 150 mảnh vẽ thành vài lưới theo vật liệu */
+  buddha.scale.setScalar(1.2);buddha.position.set(STATUE.x,DAIS_TOP,STATUE.z);shrine.add(buddha);/* 30/11 (người dùng dặn): khu tượng Phật trên đồi để nguyên như cũ, không gộp lưới tượng, tọa cụ, bậc đá */
   // Bodhi tree behind the shrine.
   const bodhiTree=new THREE.Group();{const bodhi=bodhiTree;bodhi.position.set(0,0,STATUE.z-11.7);const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.45,.75,5,10),wood);trunk.position.y=2.5;bodhi.add(trunk);const bodhiLeaf=mat('#3f6b4c');[[0,7,0,3.2],[-2.4,6.2,.6,2.4],[2.4,6.3,.4,2.5],[0,8.6,-.4,2.3],[-1.2,5.6,1.6,1.9],[1.4,5.7,1.5,1.9]].forEach(([x,y,z,r])=>{const c=new THREE.Mesh(new THREE.IcosahedronGeometry(r,1),bodhiLeaf);c.position.set(x,y,z);c.scale.y=.8;bodhi.add(c)});shrine.add(bodhi)}
   // Shared helpers for the sense houses: oriented footprint test, placement beside a pond, merged vertex-coloured parts.
@@ -695,7 +695,7 @@ window.addEventListener('anyen-coin',e=>{if(!e.detail?.remote&&!isNearWishLake()
   // Zig-zag stone stairs up the south face of the hill (no lamps along the paths).
   {const slabMat=mat('#6c6758'),edgeMat=mat('#5a5749'),slabs=[];for(let i=0;i<STAIRS.length-1;i++){const [ax,az]=STAIRS[i],[bx,bz]=STAIRS[i+1],len=Math.hypot(bx-ax,bz-az),yaw=Math.atan2(bx-ax,bz-az);
       for(let t=0;t<=len;t+=.62){const x=ax+(bx-ax)*t/len,z=az+(bz-az)*t/len,slab=new THREE.Mesh(new THREE.BoxGeometry(2.8,.16,.56),slabMat);slab.position.set(x,terrainHeight(x,z)+.06,z);slab.rotation.y=yaw;scene.add(slab);slabs.push(slab)}}
-      gopKhoi(scene,slabs);/* 30/11: các tấm bậc đá lên đồi vẽ thành một khối */
+
     }
   // Cổng Yên: a plain wooden gate at the south end of the main axis.
   const yenGate=new THREE.Group();{const g=yenGate;g.position.set(0,0,34.2);const post=mat('#5b3d2a'),beam=mat('#6b4a32');for(const x of [-2.4,2.4]){const p=new THREE.Mesh(new THREE.CylinderGeometry(.2,.24,4.4,10),post);p.position.set(x,2.2,0);g.add(p);const foot=new THREE.Mesh(new THREE.CylinderGeometry(.34,.38,.3,10),stone);foot.position.set(x,.15,0);g.add(foot)}
@@ -1241,7 +1241,6 @@ window.addEventListener('anyen-coin',e=>{if(!e.detail?.remote&&!isNearWishLake()
     const group=buildCushion(ring<2?'zabuton':'lotus');group.position.set(x,HILL.top+TERRACE_TOP,z);group.rotation.y=a;const base=group.userData.base;
     scene.add(group);cushions.push({x,z,mesh:base,inner,group});
   });
-  mergeStatic(cushions.map(c=>c.group));/* 29/11: 47 tọa cụ (khoảng 300 mảnh) vẽ thành vài lưới; chạm tọa cụ để ngồi vẫn như cũ */
   let previousActivity='idle',pendingSeat=null,occupiedPositions=[];
   function seatDistance(s){return Math.hypot(s.x-mePosition.x,s.z-mePosition.z)}
   function seatAvailable(s){return !occupiedPositions.some(p=>Math.hypot(p.x-s.x,p.z-s.z)<.8 || (Number.isFinite(p.seatX)&&Math.hypot(p.seatX-s.x,p.seatZ-s.z)<.7));}
@@ -1404,7 +1403,7 @@ window.addEventListener('anyen-coin',e=>{if(!e.detail?.remote&&!isNearWishLake()
   window.anyenCachedText=cachedText;
   /* Trang lite: tải trước song song phần cần cho nơi vừa chọn (xếp sò/đá: mã vịnh + dữ liệu; vào nhà: mã phòng) trong lúc dựng 3D */
   if(window.anyenLite){if(window.anyenPendingBay||window.__liteWant==='bay'){loadBayModule().catch(()=>{});cachedText('data/world-halong_bay.json?v=1f1c8525').catch(()=>{})}}
-  function loadBayModule(){if(bayModuleP)return bayModuleP;bayModuleP=cachedText('js/bay3d.js?v=eb18d491').then(code=>{eval(code+'\n//# sourceURL=bay3d.js');if(!bayModuleReady)throw Error('bay module')}).catch(e=>{bayModuleP=null;throw e});return bayModuleP}
+  function loadBayModule(){if(bayModuleP)return bayModuleP;bayModuleP=cachedText('js/bay3d.js?v=19f1fc58').then(code=>{eval(code+'\n//# sourceURL=bay3d.js');if(!bayModuleReady)throw Error('bay module')}).catch(e=>{bayModuleP=null;throw e});return bayModuleP}
   window.anyenLoadBay=loadBayModule;
   {const pre=()=>{if(!bayModuleP&&!window.anyenLite)loadBayModule().catch(()=>{});/* lite: không tải sẵn Vịnh Yên */if(!roomsP)loadRoomsModule().catch(()=>{})};const idle=window.requestIdleCallback||(f=>setTimeout(f,1));
    const later=()=>setTimeout(()=>idle(pre,{timeout:8000}),6000);if(document.body.classList.contains('immersive'))later();else window.addEventListener('anyen-3d-enter',later,{once:true});
