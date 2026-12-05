@@ -1,6 +1,6 @@
 -- LÀNG YÊN · AnSense 36 câu (4 bộ luân phiên): lưu tiến độ và lịch sử bộ câu hỏi theo tài khoản.
 -- Dán vào SQL Editor của Supabase rồi bấm Run. Chạy lại nhiều lần cũng không sao.
--- Trang thử cheetahmsu.github.io dùng dự án thử (Langyen-chaythu); anyen.space dùng dự án chính: dán vào cả hai.
+-- Trang thử cheetahmsu.github.io và anyen.space dùng chung Supabase anyen-space: chỉ cần dán vào đó.
 -- Chưa chạy SQL này thì AnSense vẫn chạy, tiến độ chỉ lưu trên máy.
 create table if not exists public.anyen_ansense_progress (
  user_id uuid primary key references auth.users(id) on delete cascade,

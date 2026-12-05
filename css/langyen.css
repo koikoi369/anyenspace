@@ -682,6 +682,7 @@ body.room-open .yen-hint{display:none}
 #roomBox .rm-pick button{border:1px solid #a18a5e;border-radius:10px;background:#19483b;color:#f5e6c9;padding:9px 13px;font-size:14px;cursor:pointer}
 #roomBox .rm-pick button.sel{outline:2px solid #f2c75c;background:#2a5a4a}
 #roomBox .rm-pick .rm-dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+#roomBox .rm-pick.vh-cheer{padding:6px 8px 0;animation:none}#roomBox .rm-pick.vh-cheer .rp-row{flex-wrap:nowrap;gap:6px}#roomBox .rm-pick.vh-cheer button{padding:7px 10px;font-size:13px;white-space:nowrap}
 @keyframes rmPickIn{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
 /* 29/11: vạch đếm ngược 6 giây của bảng chọn (tự chọn khi hết giờ) */
 .yen-auto6{position:absolute;left:16px;right:16px;bottom:4px;height:2px;border-radius:2px;background:#e6c88e;opacity:.55;transform-origin:left center;animation:yenAuto6 6s linear forwards;pointer-events:none}
@@ -693,3 +694,108 @@ body.room-open .yen-hint{display:none}
 #anyenVeil p{font-size:16px;margin:0;letter-spacing:.5px}
 #anyenVeil small{font-size:12px;opacity:.7;max-width:280px}
 @keyframes anyenVeilIn{from{opacity:0}to{opacity:1}}
+/* Túi An Yên: tặng quà kèm lời chúc, lời cảm ơn, thẻ báo quà mới (01/12) */
+.anyen-bag-count{font-size:12px;color:#e2cda0;margin:4px 0}.anyen-bag-wait{margin:8px 0;padding:6px 10px;border:1px solid #c8a96a88;border-radius:14px;background:#123f35}.abw-h{font-size:13px;color:#f6dfa4;margin-top:4px}.anyen-bag-wait .anyen-bag-item:last-child{border-bottom:0}
+.anyen-bag-item{display:flex;gap:8px;align-items:flex-start;padding:10px 0;border-bottom:1px solid #c8a96a44}
+.abi-info{flex:1;min-width:0}.abi-name{font-size:14px}.abi-sub{font-size:12px;color:#d9c49a;margin-top:2px}
+.abi-msg{display:block;font-size:13px;font-style:italic;color:#f6e3b4;margin-top:4px;line-height:1.45}
+.abi-acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+#zenBagSheet .abi-acts button{padding:6px 10px;font-size:12px;border-radius:10px}#zenBagSheet .abi-acts button.on{background:#2f6a55}#zenBagSheet .abi-del.arm{background:#6a3a2a}
+.anyen-give{margin:4px 0 10px;padding:10px;border:1px solid #c8a96a66;border-radius:14px;background:#0d3a31;display:flex;flex-direction:column;gap:7px}
+.anyen-give .ag-l{font-size:12px;color:#e2cda0}.ag-people,.ag-wishes{display:flex;flex-wrap:wrap;gap:6px}
+#zenBagSheet .ag-chip{padding:6px 11px;font-size:13px;border-radius:999px}#zenBagSheet .ag-chip.on{background:#c8a96a;color:#082b25;border-color:#c8a96a}
+.ag-hint{font-size:12px;color:#d9c49a;flex-basis:100%}
+.anyen-give textarea,.anyen-give .ag-email{width:100%;box-sizing:border-box;border:1px solid #a18a5e;border-radius:10px;background:#0b2d28;color:#f6e3b4;padding:8px 10px;font:16px system-ui;resize:vertical}
+.ag-row{display:flex;gap:8px}#zenBagSheet .ag-send{flex:1;background:#2f6a55}#zenBagSheet .ag-send:disabled{opacity:.5;cursor:default}
+#anyenGiftToast{position:fixed;z-index:180;left:50%;top:calc(env(safe-area-inset-top,0px) + 70px);transform:translateX(-50%);width:min(420px,calc(100vw - 24px));padding:13px 15px;border-radius:16px;background:#082b25f5;border:1px solid #c8a96a;color:#f5e6c9;font:14px/1.5 system-ui;box-shadow:0 10px 30px #0006}
+#anyenGiftToast[hidden]{display:none}#anyenGiftToast q{display:block;font-style:italic;color:#f6e3b4;margin:6px 0}.agt-n{font-size:12px;color:#d9c49a}
+.agt-row{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}.agt-row button.agt-ok{background:#2f6a55}.agt-row button.arm{background:#6a3a2a}.agt-row button{background:#1b483b;border:1px solid #a18a5e;color:#f5e6c9;padding:8px 12px;border-radius:12px;cursor:pointer;font-size:13px}
+
+/* 01/12: bảng chọn hoạt động khi vừa vào nhà (hiện một lần mỗi nhà) */
+#roomBox .rm-choose{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:7;width:min(92%,420px);max-height:86%;overflow-y:auto;padding:18px 16px 14px;border-radius:20px;background:#0b2d28ee;border:1px solid #c8a96a66;box-shadow:0 14px 40px #0008;text-align:center;animation:rmPickIn .45s ease-out}
+#roomBox .rm-choose>b{display:block;font-size:17px;font-weight:600;color:#f2dca8;margin:0 4px 12px;line-height:1.35}
+#roomBox .rm-choose .rc-list{display:flex;flex-direction:column;gap:8px}
+#roomBox .rm-choose .rc-list button{display:flex;align-items:center;gap:12px;text-align:left;border:1px solid #a18a5e88;border-radius:14px;background:#19483b;color:#f5e6c9;padding:10px 12px;cursor:pointer;font:inherit}
+#roomBox .rm-choose .rc-list button:hover,#roomBox .rm-choose .rc-list button:focus-visible{background:#23584a;border-color:#f2c75c}
+#roomBox .rm-choose .rc-ic{font-size:24px;line-height:1;flex:none;width:30px;text-align:center}
+#roomBox .rm-choose .rc-tx{display:flex;flex-direction:column;gap:2px}
+#roomBox .rm-choose .rc-tx em{font-style:normal;font-weight:600;font-size:15px}
+#roomBox .rm-choose .rc-tx small{font-size:12.5px;opacity:.8;line-height:1.3}
+#roomBox .rm-choose .rc-skip{margin-top:10px;background:none;border:0;color:#f2dca8;font-size:14px;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:6px}
+#roomBox .rm-choose .rc-note{margin:4px 0 0;font-size:12px;opacity:.7}
+#roomBox .rm-choose .rc-note i{display:inline-block;width:18px;height:18px;line-height:16px;border:1px solid #c8a96a;border-radius:50%;font-style:italic;font-family:Georgia,serif;font-size:12px}
+
+/* 02/12 Nhà Thanh: danh sách hoạt động trong bảng chữ i */
+.rm-drawer .rm-panel .rm-acts{display:flex;flex-direction:column;gap:6px;margin:8px 0}.rm-drawer .rm-panel .rm-acts button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;margin:0;padding:8px 12px;border-radius:12px;border:1px solid #a18a5e88;background:#19483b;color:#f5e6c9;font:inherit;cursor:pointer}.rm-drawer .rm-panel .rm-acts button small{opacity:.75;font-size:12px;margin-top:2px}
+
+/* 01/12: thẻ xem lại bình lan vừa cắm (Nhà Sắc), đặt thấp để vẫn thấy bình phía trên */
+#roomBox .rm-review{max-height:calc(100% - 24px);overflow:auto}
+#roomBox .rm-review .rv-cv{display:block;width:min(240px,60vw,38vh);height:auto;aspect-ratio:1;margin:8px auto 2px;border-radius:14px;background:radial-gradient(#2a5a4a,#0f3a31)}
+#roomBox .rm-review .rv-hint{margin:0 0 8px;font-size:12px;opacity:.7}
+#roomBox .rm-review .rv-line{margin:0 0 6px;font-size:15px;font-weight:600}
+#roomBox .rm-review .rv-dot{display:inline-block;width:13px;height:13px;border-radius:50%;margin-right:7px;vertical-align:-1px;border:1px solid #f5e6c966}
+#roomBox .rm-review .rv-sub{margin:0 0 6px;font-size:13px;opacity:.85}
+#roomBox .rm-review .rv-quote{margin:0 0 10px;font-size:13px;font-style:italic;color:#f2dca8}
+#roomBox .rm-review .rv-btns{display:flex;gap:10px;justify-content:center}
+#roomBox .rm-review .rv-btns button{border:1px solid #a18a5e;border-radius:12px;background:#19483b;color:#f5e6c9;padding:9px 18px;font-size:14px;cursor:pointer}
+.agt-row{flex-wrap:wrap}.agt-row button{white-space:nowrap}.anyen-bag-wait .anyen-bag-item{flex-wrap:wrap}.anyen-bag-wait .abi-acts{width:100%}
+
+/* 05/12: bảng chữ i chỉ ra việc làm được ngay lúc này */
+.yen-drawer .yd-now{margin:2px 0 6px;font-size:13px;letter-spacing:.3px;color:#f2dca8}
+.yen-drawer .yd-view{margin:12px 0 0;padding-top:10px;border-top:1px solid #c8a96a33;font-size:12.5px;opacity:.7}
+/* 05/12: nút ✦ Hoạt động trong nhà (góc trên bên phải, cạnh Ra cửa) và danh sách hoạt động thả xuống từ góc đó */
+.rm-tr{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+.rm-top .rm-acts{background:rgba(9,43,38,.72);color:#f3e2b8;border:1.5px solid #e2c98fcc;padding:8px 14px}
+.rm-top .rm-acts[aria-expanded="true"]{background:rgba(30,72,60,.92);border-color:#f2d9a0}
+.rm-top .rm-acts[hidden]{display:none}
+/* 05/12: mở bảng Hoạt động thì dòng hướng dẫn phía trên tạm ẩn, không còn chữ đè lên nhau */#roomBox:has(.rm-acts-sheet) .rm-hint{opacity:0!important}
+#roomBox .rm-choose.rm-acts-sheet{left:auto;right:12px;top:8px;transform:none;width:min(calc(100% - 24px),360px);max-height:calc(100% - 24px);padding:14px 12px 8px;text-align:left;animation:rmActsIn .3s ease-out}
+#roomBox .rm-acts-sheet>b{font-size:15px;margin:0 4px 10px}
+#roomBox .rm-acts-sheet .rc-list{gap:6px}
+#roomBox .rm-acts-sheet .rc-list button{padding:8px 10px;gap:10px}
+#roomBox .rm-acts-sheet .rc-ic{font-size:20px;width:26px}
+#roomBox .rm-acts-sheet .rc-tx em{font-size:14px}
+#roomBox .rm-acts-sheet .rc-tx small{font-size:12px}
+#roomBox .rm-acts-sheet .rc-skip{display:block;margin:6px auto 0}
+@keyframes rmActsIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+@media(max-width:520px){.rm-top .rm-acts{padding:8px 11px;font-size:13px}.rm-top button[data-rm="back"]{padding:8px 12px;font-size:13px}.rm-top .rm-name strong{font-size:14px}}
+.rm-top .rm-name strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* 05/12 (người dùng dặn): tránh bảng che màn hình. Dòng nhắc trong nhà nằm yên ở trên, nhỏ và mờ bớt sau vài giây; bảng chữ i trong nhà chỉ còn việc đang làm:
+   bỏ danh sách hoạt động (đã có nút ✦ Hoạt động, chọn xong tự tắt) và bỏ danh sách cách chơi chung */
+#roomBox .rm-hint.dim{opacity:.78;font-size:12px;padding:4px 10px}
+#roomBox.niem-quiet:not(.peek) .rm-hint.dim{opacity:0}
+#roomBox .rm-drawer .rm-acts,#roomBox .rm-drawer #roomGuide{display:none}
+#roomBox .rm-drawer .rm-now{margin:0 0 10px;font-size:15px;color:#f6e9c8}
+#roomBox .rm-drawer .rm-now:empty{display:none}
+#roomBox:not(.rm-ui-off) .rm-hint{opacity:0}
+
+/* 05/12: nút Dừng thay nút Hoạt động khi đang làm một hoạt động */
+#roomBox [data-rm="acts"].rm-stop{background:#b5452e;border-color:#e9b7a6;color:#fff7ee;font-weight:700}
+#roomBox [data-rm="acts"].rm-nudge{animation:rmNudge .5s ease}
+@keyframes rmNudge{0%,100%{transform:scale(1)}30%{transform:scale(1.14)}60%{transform:scale(.96)}}
+
+/* 05/12: thẻ xem trước sản phẩm vừa làm xong (cất trong túi hoặc tặng kèm lời nhắn) */
+#yenMadeCard{position:fixed;z-index:10015;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 22px);transform:translateX(-50%);width:min(330px,calc(100vw - 28px));padding:14px 14px 12px;border-radius:18px;background:#082b25f2;border:1px solid #a18a5e;color:#f5e6c9;text-align:center;box-shadow:0 10px 30px #0008;display:flex;flex-direction:column;gap:6px;animation:ymcIn .35s ease}
+#yenMadeCard .ymc-pv{font-size:54px;line-height:1.1}#yenMadeCard .ymc-pv img{max-width:150px;max-height:130px;border-radius:12px}
+#yenMadeCard b{font-size:15px}#yenMadeCard small{font-size:12px;color:#e2cda0}
+#yenMadeCard .ymc-row{display:flex;flex-wrap:wrap;gap:7px;margin-top:6px}#yenMadeCard button{flex:1 1 44%;padding:10px 6px;border-radius:12px;border:1px solid #a18a5e;background:#1b483b;color:#f5e6c9;font-size:14px;cursor:pointer}
+#yenMadeCard button.ymc-gift{flex-basis:100%;background:#c9a45f;color:#2a1c10;font-weight:700;border-color:#e6cf9a}
+@keyframes ymcIn{from{opacity:0;transform:translate(-50%,14px)}to{opacity:1;transform:translate(-50%,0)}}
+body.yen-bag-top #zenBagSheet{display:block;z-index:10020;bottom:calc(env(safe-area-inset-bottom,0px) + 16px)}
+/* Túi An Yên dạng lưới hình (05/12): ô bằng nhau, hình nhỏ js/tui-hinh.js, ngày, tên người tặng */
+.abg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin:8px 0}
+#zenBagSheet .abg-tile{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px 7px;border-radius:14px;min-width:0;background:#0f3a31;border:1px solid #a18a5e66}
+#zenBagSheet .abg-tile.on{border-color:#e8c27a;background:#1d5345;box-shadow:0 0 0 2px #e8c27a55}
+#zenBagSheet .abg-tile.gift{border-color:#d9a8b8aa}
+.abg-th{display:block;width:64px;height:64px;flex:none}.abg-th svg{display:block;width:100%;height:100%}.abg-th.big{width:96px;height:96px}.abg-th.sm{width:44px;height:44px}
+.abg-emo{display:flex;width:100%;height:100%;align-items:center;justify-content:center;font-size:34px;background:#14443a;border-radius:12px}
+.abg-nm,.abg-dt,.abg-from{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}
+.abg-nm{font-size:12px;color:#f5e6c9;margin-top:3px}.abg-dt{font-size:10.5px;color:#cdb88e}.abg-from{font-size:10.5px;color:#f0bfcf}
+.abg-detail{margin:6px 0 10px;padding:10px;border:1px solid #e8c27a88;border-radius:16px;background:#123f35}
+.abg-dtop{display:flex;gap:10px;align-items:flex-start}.abg-dtop .abi-info{flex:1;min-width:0}
+#zenBagSheet .abg-x{padding:4px 9px;font-size:13px;border-radius:10px;flex:none}
+.abg-detail .abi-acts{justify-content:flex-start;margin-top:8px}
+#yenMadeCard .ymc-pv svg{width:88px;height:88px;display:block;margin:0 auto}
+.member-name-hint{font-size:12.5px;color:#d7c9a8;margin-top:6px;line-height:1.5}.member-name-hint a{color:#f3dba7}#guestName[readonly]{opacity:.85;cursor:default}
+.ag-login a.ag-send{text-decoration:none;color:#f5f1e6;display:inline-flex;align-items:center;justify-content:center}.ag-login .ag-note{font-size:13px;line-height:1.5;margin:6px 0 10px}

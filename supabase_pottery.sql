@@ -8,7 +8,7 @@ create table if not exists public.anyen_pottery (
   pattern smallint not null,
   seed integer not null,
   name text not null default 'Khách Yên',
-  constraint anyen_pottery_shape check (shape between 0 and 3),
+  constraint anyen_pottery_shape check (shape between 0 and 5),
   constraint anyen_pottery_pattern check (pattern between 0 and 2),
   constraint anyen_pottery_seed check (seed between 0 and 9999),
   constraint anyen_pottery_name check (char_length(name) <= 24)

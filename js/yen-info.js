@@ -23,8 +23,14 @@
   const body=dr.querySelector('.yd-body');
   function place(){if(!B.classList.contains('immersive')&&!B.classList.contains('snow-open'))return null;const rb=document.getElementById('roomBox');if(rb&&!rb.hidden)return 'room';
     if(B.classList.contains('snow-open'))return 'snow';if(B.classList.contains('yen-bay'))return B.classList.contains('bay-island')?'island':'bay';return 'forest'}
-  function fill(k){const P=PLACES[k];if(!P)return;body.innerHTML='<h3>'+esc(P.t)+'</h3><p>'+esc(P.p)+'</p><ul>'+P.g.concat(VIEW).map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>'}
-  function setOpen(o){if(o)fill(ctx);dr.classList.toggle('open',!!o);dr.setAttribute('aria-hidden',o?'false':'true');btn.setAttribute('aria-expanded',o?'true':'false');if(o)hint(null)}
+  /* 05/12 (người dùng dặn): bảng chữ i không giới thiệu chung chung nữa, mà chỉ ra những việc làm được ngay lúc này: theo việc đang làm (đang ngồi, đang trên xe, đang cầm hoa...)
+     và những nơi ở gần chỗ đang đứng. Mỗi bản đồ tự khai việc đang làm qua window.YenNow[k]() trả về {t:tên nơi/việc, g:[các việc làm được]}; chưa khai thì dùng danh sách cách chơi của bản đồ.
+     Bảng đang mở thì tự cập nhật mỗi giây khi việc đang làm đổi. */
+  let fillSig='';
+  function fill(k){const P=PLACES[k];if(!P)return;let N=null;try{const f=window.YenNow&&window.YenNow[k];N=typeof f==='function'?f():null}catch(e){N=null}
+    const g=N&&N.g&&N.g.length?N.g:P.g,t=N&&N.t?N.t:P.t,sig=k+'|'+t+'|'+g.join('|');if(sig===fillSig)return;fillSig=sig;
+    body.innerHTML='<h3>'+esc(t)+'</h3><p class="yd-now">Lúc này bạn có thể</p><ul>'+g.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul><p class="yd-view">'+esc(VIEW.join(' · '))+'</p>'}
+  function setOpen(o){if(o){fillSig='';fill(ctx)}dr.classList.toggle('open',!!o);dr.setAttribute('aria-hidden',o?'false':'true');btn.setAttribute('aria-expanded',o?'true':'false');if(o)hint(null)}
   btn.addEventListener('click',e=>{e.stopPropagation();setOpen(!dr.classList.contains('open'))});
   dr.querySelector('.yd-close').addEventListener('click',e=>{e.stopPropagation();setOpen(false)});
   dr.addEventListener('pointerdown',e=>e.stopPropagation());
@@ -41,7 +47,7 @@
     if(k!==ctx){ctx=k;ctxT=now;done=false;first=!!k&&!seen(k);setOpen(false);hint(null);btn.hidden=!k||k==='room'}
     if(!k||done)return;
     if(k==='room'){if(typeof YenInfo.roomIdle==='function'&&now-Math.max(ctxT,lastTap)>IDLE_MS){done=true;YenInfo.roomIdle()}return}
-    if(dr.classList.contains('open'))return;
+    if(dr.classList.contains('open')){fill(k);return}
     if(k==='snow'&&typeof window.__snowMode==='function'&&window.__snowMode()!=='walk'){ctxT=now;return}
     if(!first){done=true;return}/* 29/11 (người dùng dặn): chỉ nhắc một dòng ngắn ở lần đầu vào mỗi bản đồ, sau đó không nhắc nữa; cần thì bấm chữ i xem hướng dẫn đầy đủ */
     if(now-ctxT>FIRST_MS&&!capOn()){done=true;markSeen(k);hint(SHORT)}},1000);

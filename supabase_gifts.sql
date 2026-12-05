@@ -446,14 +446,16 @@ alter table public.anyen_gift_campaign enable row level security;
 alter table public.anyen_sponsor_invite_log enable row level security;
 revoke all on public.anyen_gift_campaign, public.anyen_sponsor_invite_log from anon, authenticated;
 insert into public.anyen_gift_campaign(id,title,subject,body) values ('giang-sinh-2026','Giáng sinh an lành 2026',
- 'Lời mời đồng hành: Giáng sinh an lành ở Xứ Yên · Làng Yên',
+ 'Một món quà nhỏ cho Giáng sinh an lành ở Xứ Yên · Làng Yên',
  'Kính gửi Quý thương hiệu,
 
-Giáng sinh này, Làng Yên mở cửa Xứ Yên, một vùng tuyết yên tĩnh để mọi người dừng lại, thở chậm và gửi một điều ước cho chính mình. Chúng tôi trân trọng mời Quý thương hiệu trở thành Bạn đồng hành của chương trình Giáng sinh an lành, bằng một món quà nhỏ gửi đến những người đã dành thời gian chăm sóc chính mình.
+Giáng sinh này, Làng Yên mở cửa Xứ Yên: một làng tuyết nhỏ dưới cực quang, có Cây Thông Ước Nguyện, lều kính bên hồ băng và một ngôi chùa yên tĩnh giữa rừng thông. Người ta ghé vào để thở chậm vài phút và gửi một điều ước cho chính mình.
 
-Quý thương hiệu có một gian hàng ở Hội Chợ Giáng Sinh Xứ Yên, một nút riêng trong khu Bạn đồng hành trên trang chính, và một kho quà để tự đăng ký quà hoặc e-voucher cùng số lượng. Người chơi làm trọn hoạt động ở gian sẽ nhận quà vào Túi An Yên, và Làng Yên gửi thông tin nhận quà tới email của họ.
+Chúng tôi mong Quý thương hiệu cùng góp một món quà nhỏ cho những người đã dành thời gian chăm sóc bản thân. Quý thương hiệu có một gian hàng ở Hội Chợ Giáng Sinh quanh cây thông và một nút riêng trên trang chính. Ai ghé gian và làm trọn một hoạt động nhỏ sẽ nhận quà của Quý thương hiệu, rồi mang nó về đời thực.
 
-Đây là lời mời cho riêng dịp Giáng sinh 2026, gọn nhẹ và không ràng buộc dài hạn. Toàn bộ lời mời nằm ở đường link bên dưới.
+Quý thương hiệu tự quản lý kho quà: sản phẩm, e-voucher hay dịch vụ, bao nhiêu tuỳ ý. Làng Yên lo phần gửi quà qua email và không chia sẻ thông tin cá nhân của người nhận.
+
+Lời mời chỉ cho Giáng sinh 2026, không ràng buộc dài hạn. Quà không cần lớn: một gói trà ngon cũng đủ làm một buổi tối dịu lại.
 
 Trân trọng,
 Làng Yên')
