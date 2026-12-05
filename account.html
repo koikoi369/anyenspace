@@ -47,6 +47,14 @@ input:focus,textarea:focus{outline:2px solid var(--gold);outline-offset:1px}
 .note{margin-top:14px;font-size:12.5px;color:var(--mut2)}
 ul.soon{margin:10px 0 0;padding-left:20px;color:var(--mut);font-size:14px}
 :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.noti{border-top:1px solid var(--line);padding:14px 0 4px;margin-top:12px}.noti:first-child{border-top:0;margin-top:6px;padding-top:4px}
+.noti .hd{display:flex;gap:12px;align-items:flex-start}.noti .em{font-size:30px;line-height:1.1}
+.noti b{color:var(--ivory2);font-size:15.5px}.noti small{display:block;color:var(--mut2);font-size:12.5px;margin-top:2px}
+.noti p{margin:8px 0 0;font-size:14px;color:#d7e0d9;white-space:pre-line}
+.noti .lbl{display:block;font-size:12px;letter-spacing:1px;color:var(--gold);margin-top:10px}
+.noti .code{display:inline-block;margin-top:4px;padding:6px 12px;border-radius:10px;background:rgba(4,32,27,.8);border:1px solid var(--line);font:15px Menlo,Consolas,monospace;letter-spacing:1px;text-align:left;user-select:all}
+.noti .new{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;font-size:11px;background:rgba(243,211,138,.2);color:#f3d38a;vertical-align:middle}
+.noti .btn{margin-top:12px;min-height:44px;font-size:15px}
 </style>
 <style>html{-webkit-text-size-adjust:100%;text-size-adjust:100%}*{touch-action:manipulation}@media (pointer:coarse){input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{font-size:max(16px,1em)!important}}</style>
 </head>
@@ -132,6 +140,12 @@ ul.soon{margin:10px 0 0;padding-left:20px;color:var(--mut);font-size:14px}
 <h1 id="pTitle"></h1>
 <p class="sub" id="pEmail"></p>
 
+<div class="card" id="thong-bao" hidden>
+<h2 style="font-size:20px">🔔 Thông báo</h2>
+<div id="nList"></div>
+<p class="msg" id="nMsg" role="status"></p>
+</div>
+
 <form class="card" id="f-profile" novalidate>
 <label class="f">Tên hiển thị<input type="text" id="pName" maxlength="40" required></label>
 <div id="pTherapist" hidden>
@@ -163,7 +177,7 @@ ul.soon{margin:10px 0 0;padding-left:20px;color:var(--mut);font-size:14px}
 </form>
 <div class="card" id="pGifts" hidden>
 <h2 style="font-size:20px;margin-top:0">🎁 Kho quà Giáng sinh</h2>
-<p class="sub">Thêm món quà: loại quà, mô tả, cách nhận, số lượng và mã e-voucher (nếu có). Khi người chơi bấm nhận quà, thông tin món quà và cách nhận được gửi về email của họ.</p>
+<p class="sub">Thêm món quà: loại quà, mô tả, cách nhận, số lượng và mã e-voucher (nếu có). Khi người chơi bấm nhận quà, thông tin món quà, mã (nếu có) và cách nhận hiện thành thông báo trong trang Tài khoản của họ. Làng Yên không gửi email nhận quà.</p>
 <div id="gStock"></div>
 <div id="gAnswers" hidden></div>
 <p class="note">Người chơi làm trọn hoạt động ở gian hàng của bạn ở Hội Chợ Xứ Yên sẽ tự nhận một món quà còn trong kho vào Túi An Yên, nếu email của họ chưa giữ món quà nào. Mỗi người nhận tối đa một món từ bạn. Bấm "Danh sách đã tặng" ở từng món để xem tên người chơi và trạng thái (chưa nhận, đã nhận), và xuất ra Excel. Làng Yên không chia sẻ email người chơi.</p>
@@ -200,7 +214,7 @@ ul.soon{margin:10px 0 0;padding-left:20px;color:var(--mut);font-size:14px}
 
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
-<script src="js/qua-quan-ly.js?v=eca0f774"></script>
+<script src="js/qua-quan-ly.js?v=2f5d3f18"></script>
 <script>
 (function(){
 'use strict';
@@ -251,16 +265,24 @@ $('#f-signup').addEventListener('submit',async function(e){e.preventDefault();
  msg('#sMsg');busy($('#sBtn'),true,'Đang tạo...');
  try{
   name=name.replace(/\s+/g,' ');if(!(await nameFree(name))){msg('#sMsg','err',NAME_TAKEN(name));$('#sName').focus();return}
+  if(mailWait(email)>0){pending={email:email,kind:'signup'};openVerify('Mã xác thực vừa được gửi tới '+email+' lúc nãy. Nhập mã trong email đó để hoàn tất đăng ký.');return}
   var r=await client.auth.signUp({email:email,password:pass,options:{data:{account_type:kind,display_name:name},emailRedirectTo:location.origin+location.pathname.replace(/[^/]*$/,'')+'account.html'}});
   if(r.error)throw r.error;
   if(r.data.user&&r.data.user.identities&&r.data.user.identities.length===0){msg('#sMsg','err','Email này đã đăng ký. Hãy đăng nhập hoặc dùng "Quên mật khẩu".');return}
   if(r.data.session){await loadProfile(true);return}
-  pending={email:email,kind:'signup'};openVerify('Chúng tôi đã gửi mã xác thực tới '+email+'. Nhập mã để hoàn tất đăng ký.');
+  mailSent(email);pending={email:email,kind:'signup'};openVerify('Chúng tôi đã gửi mã xác thực tới '+email+'. Nhập mã để hoàn tất đăng ký.');
  }catch(err){msg('#sMsg','err',vi(err))}finally{busy($('#sBtn'),false,'Tạo tài khoản')}
 });
 
+/* ---- Hạn chế gửi email (05/12/2026): email chỉ dùng để đăng ký và đặt lại mật khẩu.
+   Mỗi email cách nhau ít nhất 60 giây giữa hai lần gửi (nhớ trên máy, cả khi tải lại trang); bấm lại trong lúc đó thì
+   dùng mã vừa gửi, không gửi thêm. Đăng nhập khi email chưa xác thực không tự gửi mã nữa, người dùng bấm "Gửi lại mã" khi cần. */
+var MAIL_KEY='anyen-mail-sent',MAIL_GAP=60;
+function mailWait(email){try{var m=JSON.parse(localStorage.getItem(MAIL_KEY)||'{}'),t=m[email]||0;return Math.max(0,Math.ceil(MAIL_GAP-(Date.now()-t)/1000))}catch(_){return 0}}
+function mailSent(email){try{var m=JSON.parse(localStorage.getItem(MAIL_KEY)||'{}'),now=Date.now();Object.keys(m).forEach(function(k){if(now-m[k]>36e5)delete m[k]});m[email]=now;localStorage.setItem(MAIL_KEY,JSON.stringify(m))}catch(_){}}
+
 /* ---- Xác thực mã ---- */
-function openVerify(info){$('#vInfo').textContent=info;$('#vCode').value='';msg('#vMsg');show('verify');startCooldown(60);$('#vCode').focus()}
+function openVerify(info,wait){$('#vInfo').textContent=info;$('#vCode').value='';msg('#vMsg');show('verify');startCooldown(wait==null?mailWait(pending.email):wait);$('#vCode').focus()}
 function startCooldown(s){cooldown=s;clearInterval(cdTimer);var b=$('#vResend');var t=function(){if(cooldown>0){b.disabled=true;b.textContent='Gửi lại mã ('+cooldown+'s)';cooldown--}else{clearInterval(cdTimer);b.disabled=false;b.textContent='Gửi lại mã'}};t();cdTimer=setInterval(t,1000)}
 $('#f-verify').addEventListener('submit',async function(e){e.preventDefault();
  var code=$('#vCode').value.replace(/\s/g,'');if(code.length<6)return msg('#vMsg','err','Hãy nhập đủ mã trong email (6 đến 8 chữ số).');
@@ -270,7 +292,8 @@ $('#f-verify').addEventListener('submit',async function(e){e.preventDefault();
 });
 $('#vResend').onclick=async function(){
  msg('#vMsg');
- try{var r=await client.auth.resend({type:'signup',email:pending.email});if(r.error)throw r.error;msg('#vMsg','ok','Đã gửi lại mã.');startCooldown(60)}catch(err){msg('#vMsg','err',vi(err))}
+ if(mailWait(pending.email)>0)return startCooldown(mailWait(pending.email));
+ try{var r=await client.auth.resend({type:'signup',email:pending.email});if(r.error)throw r.error;mailSent(pending.email);msg('#vMsg','ok','Đã gửi lại mã. Mã mới thay cho mã cũ.');startCooldown(MAIL_GAP)}catch(err){msg('#vMsg','err',vi(err))}
 };
 $('#vBack').onclick=function(){show('auth')};
 
@@ -280,7 +303,7 @@ $('#f-login').addEventListener('submit',async function(e){e.preventDefault();
  if(!okEmail(email)||!pass)return msg('#lMsg','err','Hãy nhập email và mật khẩu.');
  msg('#lMsg');busy($('#lBtn'),true,'Đang đăng nhập...');
  try{var r=await client.auth.signInWithPassword({email:email,password:pass});
-  if(r.error){if(r.error.message==='Email not confirmed'||r.error.code==='email_not_confirmed'){pending={email:email,kind:'signup'};try{await client.auth.resend({type:'signup',email:email})}catch(_){}openVerify('Email này chưa được xác thực. Chúng tôi vừa gửi mã tới '+email+'.');return}throw r.error}
+  if(r.error){if(r.error.message==='Email not confirmed'||r.error.code==='email_not_confirmed'){pending={email:email,kind:'signup'};openVerify('Email này chưa được xác thực. Nhập mã trong email xác thực đã gửi tới '+email+'. Nếu không thấy hoặc mã đã hết hạn, bấm "Gửi lại mã".');return}throw r.error}
   await loadProfile(true);
  }catch(err){msg('#lMsg','err',vi(err))}finally{busy($('#lBtn'),false,'Đăng nhập')}
 });
@@ -290,9 +313,11 @@ $('#toForgot').onclick=function(){$('#fEmail').value=$('#lEmail').value;msg('#fM
 $('#fBack').onclick=function(){show('auth');tab('login')};
 $('#f-forgot').addEventListener('submit',async function(e){e.preventDefault();
  var email=$('#fEmail').value.trim().toLowerCase();if(!okEmail(email))return msg('#fMsg','err','Email chưa hợp lệ.');
- msg('#fMsg');busy($('#fBtn'),true,'Đang gửi...');
+ msg('#fMsg');
+ if(mailWait(email)>0){pending={email:email,kind:'recovery'};recovering=false;$('#rCodeRow').hidden=false;$('#rCode').value='';$('#rPass').value='';msg('#rMsg','ok','Mã vừa được gửi tới '+email+' lúc nãy. Bạn dùng mã trong email đó nhé; sau '+mailWait(email)+' giây mới gửi được mã mới.');show('reset');return}
+ busy($('#fBtn'),true,'Đang gửi...');
  try{var r=await client.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});if(r.error)throw r.error;
-  pending={email:email,kind:'recovery'};recovering=false;$('#rCodeRow').hidden=false;$('#rCode').value='';$('#rPass').value='';msg('#rMsg','ok','Nếu email đã đăng ký, mã đã được gửi tới '+email+'.');show('reset')}
+  mailSent(email);pending={email:email,kind:'recovery'};recovering=false;$('#rCodeRow').hidden=false;$('#rCode').value='';$('#rPass').value='';msg('#rMsg','ok','Nếu email đã đăng ký, mã đã được gửi tới '+email+'.');show('reset')}
  catch(err){msg('#fMsg','err',vi(err))}finally{busy($('#fBtn'),false,'Gửi mã')}
 });
 $('#f-reset').addEventListener('submit',async function(e){e.preventDefault();
@@ -335,7 +360,7 @@ async function loadProfile(fromAuth){
  var items=(th&&ts==='approved')?['Giới thiệu cơ bản tự gửi tới khách khi bắt đầu trò chuyện','Trò chuyện 1:1, mỗi lúc chỉ với một người','Chọn toà nhà bạn làm chủ (do quản trị viên duyệt)','Mời vào không gian kiến trúc, chỉ khi người kia đồng ý']:['Nhật ký riêng lưu theo tài khoản','Cá nhân hóa trang phục, không gian xuất phát, nhịp thở, âm thanh'];
  var ul=$('#pSoonList');ul.textContent='';items.forEach(function(t){var li=document.createElement('li');li.textContent=t;ul.appendChild(li)});
  msg('#pMsg');show('profile');
- loadSponsor();
+ loadSponsor();loadNoti();
  if(profile.display_name&&!(await nameFree(profile.display_name)))msg('#pMsg','err','Tên "'+profile.display_name+'" đang trùng với một thành viên khác. Bạn đổi sang tên khác rồi bấm Lưu hồ sơ nhé, để bạn bè tặng quà không nhầm người.');
 }
 $('#f-profile').addEventListener('submit',async function(e){e.preventDefault();
@@ -380,6 +405,53 @@ $('#pSponsor').addEventListener('submit',async function(e){e.preventDefault();
 $('#logout').onclick=async function(){try{await client.auth.signOut()}catch(_){}profile=null;show('auth');tab('login')};
 
 /* ---- Khởi động ---- */
+/* ---- Thông báo: quà từ nhà tài trợ và ông già Noel (thay cho email nhận quà, 05/12/2026) ----
+   Đọc anyen_my_gifts (supabase_gifts.sql): quà đang chờ trong Túi An Yên và quà đã nhận (kèm mã, cách nhận quà
+   do nhà tài trợ ghi trong kho quà). Xem ở đây thì đánh dấu đã xem trên máy này (khoá anyen-noti-seen),
+   để chấm vàng nhỏ trên nút tài khoản ở trang chính tắt đi. */
+var NSEEN='anyen-noti-seen';
+function nEl(t,c,txt){var e=document.createElement(t);if(c)e.className=c;if(txt!=null)e.textContent=txt;return e}
+async function loadNoti(){
+ var box=$('#thong-bao'),list=$('#nList');
+ var r;try{r=await client.rpc('anyen_my_gifts')}catch(_){r=null}
+ var gifts=r&&!r.error&&Array.isArray(r.data)?r.data:[];
+ box.hidden=!gifts.length;if(!gifts.length)return;
+ var seen=[];try{seen=JSON.parse(localStorage.getItem(NSEEN)||'[]')}catch(_){}
+ list.textContent='';
+ gifts.forEach(function(g){
+  var wait=g.status==='opened'&&g.approved===false,key=g.id+':'+(wait?'wait':g.status),isNew=seen.indexOf(key)<0,santa=g.giver==='Ông già Noel';
+  var d=nEl('div','noti'),hd=nEl('div','hd'),t=nEl('div');t.style.flex='1';
+  hd.appendChild(nEl('span','em',g.emoji||'🎁'));
+  var b=nEl('b',null,g.name);t.appendChild(b);if(isNew)t.appendChild(nEl('span','new','Mới'));
+  var when=g.status==='opened'&&g.opened_at?' · nhận ngày '+new Date(g.opened_at).toLocaleDateString('vi-VN'):'';
+  t.appendChild(nEl('small',null,(santa?'Quà từ Ông già Noel':'Quà cảm ơn từ '+g.giver)+when));
+  hd.appendChild(t);d.appendChild(hd);
+  if(g.message)d.appendChild(nEl('p',null,'“'+g.message+'”'));
+  if(g.description)d.appendChild(nEl('p',null,g.description));
+  if(wait){
+   d.appendChild(nEl('p',null,'Bạn đã nhận quà. '+(g.giver==='Ông già Noel'?'Làng Yên':g.giver)+' đang duyệt; duyệt xong, mã và cách nhận quà sẽ hiện ngay tại đây.'));
+  }else if(g.status==='opened'){
+   if(g.code){d.appendChild(nEl('span','lbl','MÃ QUÀ'));d.appendChild(nEl('span','code',g.code))}
+   d.appendChild(nEl('span','lbl','CÁCH NHẬN QUÀ'));
+   d.appendChild(nEl('p',null,g.redeem||((santa?'Làng Yên':g.giver)+' chưa ghi cách nhận quà. Thông tin sẽ hiện ở đây khi có.')));
+  }else if(g.approved===false){
+   d.appendChild(nEl('p',null,'Món quà đang nằm trong Túi An Yên, chờ '+(g.giver==='Ông già Noel'?'Làng Yên':g.giver)+' duyệt. Duyệt xong, mã và cách nhận quà sẽ hiện ngay tại đây.'));
+  }else{
+   d.appendChild(nEl('p',null,'Món quà đang chờ trong Túi An Yên. Bấm nhận để xem mã và cách nhận quà. Nhận quà là chốt quà này; nếu chưa muốn nhận, bạn có thể trả lại trong Túi An Yên ở trang chính.'));
+   var ob=nEl('button','btn','🎁 Nhận quà'),armed=false;ob.type='button';
+   ob.onclick=async function(){
+    if(!armed){armed=true;ob.textContent='Chạm lần nữa để nhận và chốt quà';return}
+    busy(ob,true,'Đang nhận quà…');
+    try{var x=await client.rpc('anyen_open_gift',{p_id:g.id});if(x.error)throw x.error;await loadNoti();msg('#nMsg','ok',x.data&&x.data.approved===false?'🎁 Bạn đã nhận quà. Khi '+(g.giver==='Ông già Noel'?'Làng Yên':g.giver)+' duyệt, mã và cách nhận quà sẽ hiện trong thông báo này.':'🎁 Bạn đã nhận quà. Mã và cách nhận quà nằm ngay trong thông báo này.')}
+    catch(err){busy(ob,false,'🎁 Nhận quà');armed=false;msg('#nMsg','err','Chưa nhận được quà, bạn thử lại sau nhé.')}
+   };
+   d.appendChild(ob);
+  }
+  list.appendChild(d);
+ });
+ try{var keys=gifts.map(function(g){return g.id+':'+(g.status==='opened'&&g.approved===false?'wait':g.status)});localStorage.setItem(NSEEN,JSON.stringify(keys.concat(seen.filter(function(k){return keys.indexOf(k)<0})).slice(0,200)))}catch(_){}
+ if(location.hash==='#thong-bao')setTimeout(function(){box.scrollIntoView({behavior:'smooth',block:'start'})},200);
+}
 (async function(){
  var create=window.supabase&&window.supabase.createClient;
  if(!cfg.supabaseUrl||!cfg.publishableKey||!create){show('nocfg');return}

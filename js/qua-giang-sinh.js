@@ -1,8 +1,12 @@
 /* LÀNG YÊN · Quà Giáng sinh 2026 (chỉ mùa này).
    Quà do admin (theo điều ước) hoặc nhà tài trợ (cảm ơn khi tham gia hoạt động ở gian) trao, nằm trong Túi An Yên.
-   Lần vào trang kế tiếp: cảnh ông già Noel hoặc nhà tài trợ trao quà. Mở quà là chốt: quà và mã gửi về email
-   (noreply@anyen.space), rời khỏi túi và ghi vào mục "Quà đã nhận" của Nhật ký. Quà chưa mở thì trả lại được.
-   Cần supabase_gifts.sql và Edge Function send-gift-email. Thiếu một trong hai thì tệp này lặng lẽ không làm gì. */
+   Lần vào trang kế tiếp: cảnh ông già Noel hoặc nhà tài trợ trao quà. Mở quà là chốt: quà rời khỏi túi, mã và cách nhận
+   hiện thành thông báo ở trang Tài khoản (account.html#thong-bao) và ở mục "Quà đã nhận" của Nhật ký. Không gửi email:
+   email chỉ dùng để đăng ký và đặt lại mật khẩu (05/12/2026). Quà chưa mở thì trả lại được.
+   Mọi quà (nhận ở gian hay được trao tay) nằm trong túi chờ duyệt (approved=false, không có nút Nhận quà, vẫn trả lại được);
+   nhà tài trợ hoặc admin duyệt thì quà tự rời túi sang thông báo nhận quà ở trang Tài khoản.
+   Có quà mới chưa xem ở trang Tài khoản: nút tài khoản có một chấm vàng nhỏ (đánh dấu đã xem lưu trên máy, khoá anyen-noti-seen).
+   Cần supabase_gifts.sql. Thiếu thì tệp này lặng lẽ không làm gì. */
 (function(){
   const SEASON_END=Date.parse('2027-01-07T00:00:00+07:00');
   if(Date.now()>SEASON_END+30*864e5)return;
@@ -24,9 +28,9 @@
     try{const {data}=await c.auth.getSession();const u=data&&data.session&&data.session.user;return u&&!u.is_anonymous&&u.email?u:null}catch(e){return null}
   }
   async function load(){
-    const u=await emailUser();if(!u){gifts=[];ready=true;render();return}
+    const u=await emailUser();if(!u){gifts=[];ready=true;render();dot();return}
     const {data,error}=await client.rpc('anyen_my_gifts');
-    gifts=error||!Array.isArray(data)?[]:data;ready=true;render();
+    gifts=error||!Array.isArray(data)?[]:data;ready=true;render();dot();
     const fresh=gifts.find(g=>g.status==='pending'&&!g.shown);
     if(fresh)scene(fresh);
   }
@@ -63,7 +67,8 @@
     card.replaceChildren(el('div','font-size:44px','🎄'),el('p','font-size:15px;line-height:1.6;margin:10px 0',text));
     const row=el('div','display:flex;gap:10px;justify-content:center;flex-wrap:wrap');
     const j=[...document.querySelectorAll('[data-go="journal"],[data-page="journal"]')].find(x=>x.offsetParent!==null);
-    if(toJournal&&j){const b1=el('button',btnMain,'Xem trong Nhật ký');b1.type='button';b1.onclick=()=>{w.remove();j.click();setTimeout(()=>{const x=document.getElementById('qgsJ2');if(x)x.scrollIntoView({behavior:'smooth'})},300)};row.append(b1)}
+    if(toJournal&&j){const b1=el('button',btnCss,'Xem trong Nhật ký');b1.type='button';b1.onclick=()=>{w.remove();j.click();setTimeout(()=>{const x=document.getElementById('qgsJ2');if(x)x.scrollIntoView({behavior:'smooth'})},300)};row.append(b1)}
+    if(toJournal){const b0=el('a',btnMain+';text-decoration:none;display:inline-flex;align-items:center','Xem cách nhận quà');b0.href='account.html?next=index.html#thong-bao';row.append(b0)}
     const b2=el('button',btnCss,'Đóng');b2.type='button';b2.onclick=()=>w.remove();row.append(b2);card.append(row);
   }
 
@@ -76,24 +81,23 @@
     top.append(t);d.append(top);
     if(g.message)d.append(el('p','margin:8px 0 0;font-size:13px;font-style:italic;color:#ecdcbc','“'+g.message+'”'));
     if(g.description)d.append(el('p','margin:6px 0 0;font-size:13px;color:#e2cda0',g.description));
-    const note=el('p','margin:8px 0 0;font-size:12px;color:#d9c39a','Nhận quà là chốt quà này: thông tin món quà và cách nhận được gửi về email của bạn, quà rời khỏi túi và được ghi vào Nhật ký. '+(g.giver===SANTA?'':g.giver+' chỉ thấy tên hiển thị của bạn, không thấy email. ')+'Nếu chưa muốn nhận, bạn có thể trả lại để nhận một món khác.');
+    const note=el('p','margin:8px 0 0;font-size:12px;color:#d9c39a',(g.approved===false?'Quà đang chờ '+(g.giver==='Ông già Noel'?'Làng Yên':g.giver)+' duyệt. Duyệt xong, quà tự rời túi sang trang Tài khoản của bạn, mục Thông báo, kèm mã (nếu có) và cách nhận quà. ':'Nhận quà là chốt quà này: quà rời khỏi túi, mã (nếu có) và cách nhận quà hiện ở trang Tài khoản của bạn, mục Thông báo, và trong Nhật ký. ')+(g.giver===SANTA?'':g.giver+' chỉ thấy tên hiển thị của bạn. ')+'Nếu chưa muốn nhận, bạn có thể trả lại để nhận một món khác.');
     const row=el('div','display:flex;gap:8px;flex-wrap:wrap;margin-top:10px');
     const open=el('button',btnMain,'🎁 Nhận quà');open.type='button';
     const back=el('button',btnCss,'Trả lại quà');back.type='button';
     const msg=el('p','margin:8px 0 0;font-size:12px;color:#f3d38a');msg.setAttribute('role','status');
-    row.append(open,back);d.append(note,row,msg);
+    if(g.approved!==false)row.append(open);row.append(back);d.append(note,row,msg);
     let armed=null;
     open.onclick=async()=>{
       if(busy)return;
       if(armed!=='open'){armed='open';open.textContent='Chạm lần nữa để nhận và chốt quà';msg.textContent='Nhận quà là chốt quà này. Chạm lần nữa nếu bạn chắc chắn.';return}
       busy=true;open.disabled=back.disabled=true;msg.textContent='Đang nhận quà…';
-      const {error}=await client.rpc('anyen_open_gift',{p_id:g.id});
+      const {data:og,error}=await client.rpc('anyen_open_gift',{p_id:g.id});
       if(error){busy=false;open.disabled=back.disabled=false;msg.textContent='Chưa mở được quà, bạn thử lại sau nhé.';return}
-      const sent=await sendEmail(g.id);
       busy=false;await load();
-      const t=sent?'🎁 Bạn đã nhận quà. Thông tin món quà và cách nhận đã gửi về email của bạn (xem cả mục Quảng cáo hoặc Spam), và được ghi trong Nhật ký, mục Quà đã nhận.':'🎁 Quà đã mở và được ghi trong Nhật ký. Email chưa gửi được, bạn bấm “Gửi lại email” trong Nhật ký nhé.';
+      const t=og&&og.approved===false?'🎁 Bạn đã nhận quà. Khi '+(g.giver==='Ông già Noel'?'Làng Yên':g.giver)+' duyệt, mã và cách nhận quà sẽ hiện ở trang Tài khoản, mục Thông báo.':'🎁 Bạn đã nhận quà. Mã và cách nhận quà nằm ở trang Tài khoản, mục Thông báo, và trong Nhật ký, mục Quà đã nhận.';
       if(inScene)sceneDone(t,true);
-      journalNote(sent?'🎁 Bạn đã nhận quà. Thông tin món quà và cách nhận đã gửi về email của bạn (xem cả mục Quảng cáo hoặc Spam), và được ghi trong Nhật ký, mục Quà đã nhận.':'🎁 Quà đã mở và được ghi trong Nhật ký. Email chưa gửi được, bạn bấm “Gửi lại email” trong Nhật ký nhé.');
+      journalNote(t);
     };
     back.onclick=async()=>{
       if(busy)return;
@@ -107,14 +111,6 @@
   }
   function bagNote(t){const m=document.getElementById('zenBagMessage');if(m)m.textContent=t}
   function journalNote(t){bagNote(t);const m=document.getElementById('qgsBagMsg');if(m)m.textContent=t}
-  async function sendEmail(id){
-    try{
-      const cfg=window.ANYEN_CONFIG||{};const {data}=await client.auth.getSession();const tok=data&&data.session&&data.session.access_token;
-      if(!tok||!cfg.supabaseUrl)return false;
-      const r=await fetch(cfg.supabaseUrl.replace(/\/$/,'')+'/functions/v1/send-gift-email',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok,apikey:cfg.publishableKey||''},body:JSON.stringify({award_id:id})});
-      const j=await r.json().catch(()=>({}));return r.ok&&j&&j.ok;
-    }catch(e){return false}
-  }
   function renderBagBox(){
     const host=document.getElementById('zenBagContents');if(!host)return;
     let box=document.getElementById('qgsBag');
@@ -137,9 +133,8 @@
       if(g.message)d.append(el('div','font-size:13px;font-style:italic;margin-top:4px','“'+g.message+'”'));
       if(g.code)d.append(el('div','margin-top:6px;font-family:Menlo,Consolas,monospace;font-size:15px;background:#00000033;border-radius:8px;padding:4px 8px;display:inline-block','Mã: '+g.code));
       if(g.redeem)d.append(el('div','font-size:13px;margin-top:6px;white-space:pre-line','Cách nhận quà: '+g.redeem));
-      const again=el('button',btnCss+';margin-top:8px;font-size:12px;min-height:30px;padding:4px 12px','Gửi lại email');again.type='button';
-      again.onclick=async()=>{again.disabled=true;const ok=await sendEmail(g.id);m.textContent=ok?'Đã gửi lại email nhận quà. Bạn xem cả mục Quảng cáo hoặc Spam nhé.':'Chưa gửi được, bạn thử lại sau ít phút nhé.';again.disabled=false};
-      d.append(again);wrap.append(d);
+      if(!g.redeem)d.append(el('div','font-size:12px;margin-top:6px;color:#d9c39a',g.approved===false?(g.giver==='Ông già Noel'?'Làng Yên':g.giver)+' đang duyệt quà. Duyệt xong, mã và cách nhận quà sẽ hiện ở đây và ở trang Tài khoản.':'Cách nhận quà sẽ được cập nhật ở trang Tài khoản, mục Thông báo.'));
+      wrap.append(d);
     });
     wrap.append(m);
     return done.length?wrap:null;
@@ -151,6 +146,17 @@
     });
   }
   function render(){if(!ready)return;renderBagBox();renderJournal()}
+
+  // ---------- chấm báo nhẹ trên nút tài khoản: có quà mới chưa xem ở trang Tài khoản ----------
+  // Khoá xem = id:trạng thái, nên quà vừa nhận (mã và cách nhận mới hiện) cũng tính là thông báo mới.
+  const SEEN='anyen-noti-seen';
+  function unseen(){let seen=[];try{seen=JSON.parse(localStorage.getItem(SEEN)||'[]')}catch(e){}return gifts.filter(g=>seen.indexOf(g.id+':'+(g.status==='opened'&&g.approved===false?'wait':g.status))<0).length}
+  function dot(){
+    if(!document.getElementById('qgsDotCss')){const st=el('style');st.id='qgsDotCss';st.textContent='.qgs-dot::after{content:"";display:inline-block;width:7px;height:7px;margin-left:6px;border-radius:50%;background:#f3d38a;box-shadow:0 0 6px #f3d38a99;vertical-align:middle}';document.head.append(st)}
+    const n=unseen();
+    ['signIn','profileSignIn','navSignIn'].forEach(id=>{const a=document.getElementById(id);if(!a)return;a.classList.toggle('qgs-dot',n>0);
+      if(n>0){a.setAttribute('href','account.html?next=index.html#thong-bao');a.title='Tài khoản · có thông báo quà mới'}else if(a.title==='Tài khoản · có thông báo quà mới'){a.setAttribute('href','account.html?next=index.html');a.title='Tài khoản'}});
+  }
 
   // giữ ô quà khi túi vẽ lại
   function watch(){

@@ -2,7 +2,7 @@
    Ở bản lite (…/?lite), bấm logo Bạn đồng hành ở trang chính mở thẻ gian hàng ngay trên trang, không tải three.js hay Xứ Yên 3D.
    Mỗi gian: đọc lời giới thiệu, rồi chơi một hoạt động chạm nhẹ khoảng một phút, giống hoạt động ở gian trong hội chợ Xứ Yên (js/snow3d.js, mục "Hoạt động ở gian Bạn đồng hành").
    Quà dùng đúng luồng sẵn có: window.anyenGifts.boothComplete / boothAnswer (js/qua-giang-sinh.js, supabase_booth_answers.sql),
-   mở quà bằng anyenGifts.showPending() (email quà qua send-gift-email). Nhật ký ghi qua sự kiện anyen-journal-add như Xứ Yên.
+   mở quà bằng anyenGifts.showPending() (mã và cách nhận hiện ở trang Tài khoản, không gửi email). Nhật ký ghi qua sự kiện anyen-journal-add như Xứ Yên.
    Nội dung gian (BINTRO, PINES9, OCDAO5, nến, lời nguyện, lời cảm ơn) chép từ js/snow3d.js; sửa bên đó thì sửa cả ở đây.
    Tệp chỉ tải khi bấm logo ở bản lite. */
 (function(){

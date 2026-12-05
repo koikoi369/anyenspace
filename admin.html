@@ -105,7 +105,7 @@ ul.soon{margin:10px 0 0;padding-left:20px;color:var(--mut);font-size:14px}
 
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
-<script src="js/qua-quan-ly.js?v=eca0f774"></script>
+<script src="js/qua-quan-ly.js?v=2f5d3f18"></script>
 <script>
 (function(){
 'use strict';
@@ -161,7 +161,7 @@ function sponsorCard(p){
  d.appendChild(el('div','em','Đăng ký: '+fmt(p.created_at)));
  var a=el('div','acts');
  if(spSum&&id){var gs=spSum[id];d.appendChild(el('p','',gs?('🎁 Kho quà: '+gs.items+' món · còn '+gs.remaining+' · đã tặng '+(gs.pending+gs.opened)+' ('+gs.opened+' đã nhận, '+gs.pending+' chưa nhận)'):'🎁 Chưa có quà trong kho.'));
-  if(gs)a.appendChild(btn('Xem kho và danh sách nhận quà','',function(){var t=document.querySelector('.tabs button[data-t="gifts"]');if(t)t.click()}))}
+  a.appendChild(btn(gs?'Xem kho và danh sách nhận quà':'Mở Kho quà','',function(){var t=document.querySelector('.tabs button[data-t="gifts"]');if(t)t.click()}))}
  if(p.email&&window.anyenGiftUI){var last=spInv[(p.email||'').toLowerCase()];
   a.appendChild(btn('✉️ Gửi lời mời'+(last?' lại':''),'',function(){if(!confirm('Gửi thư mời tới '+p.email+'?'))return;msg();window.anyenGiftUI.invite(client,p.email).then(function(){msg('ok','Đã gửi thư mời tới '+p.email+'.');load()},function(e){msg('err',e.message||String(e))})}));
   if(last)a.appendChild(el('span','em','Đã gửi thư mời: '+fmt(last)))}

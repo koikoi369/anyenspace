@@ -1,5 +1,7 @@
 /* LÀNG YÊN · Quản lý quà Giáng sinh 2026, dùng chung cho admin.html (admin) và account.html (nhà tài trợ).
    Kho quà: thêm, sửa số lượng, nạp mã e-voucher (mỗi dòng một mã), ẩn món quà.
+   Admin gốc nhập, sửa, xoá quà và số lượng cho kho của từng nhà tài trợ; admin thường chỉ xem kho nhà tài trợ.
+   Quà chờ duyệt: mọi quà (nhận ở gian hay được trao tay) nằm trong Túi An Yên chờ nhà tài trợ hoặc admin duyệt, duyệt xong tự sang thông báo nhận quà ở trang Tài khoản.
    Trao quà: chọn món trong kho cho một người. Mỗi email chỉ giữ một món quà.
    Danh sách đã tặng từng món: tên người chơi và trạng thái, xuất Excel (CSV). Nhà tài trợ không thấy email; admin thấy thêm email.
    Mọi quyền kiểm tra ở máy chủ (supabase_gifts.sql). */
@@ -30,13 +32,15 @@
     const kind=el('select','qg-sel');Object.keys(KIND).forEach(k=>{const o=el('option','',KIND[k]);o.value=k;o.style.color='#111';kind.append(o)});kind.value=g&&g.kind||'product';
     const codes=el('textarea');codes.placeholder='Mỗi dòng một mã. Để trống nếu quà không có mã.';
     const two=el('div','qg-two');two.append(field('Biểu tượng',emo),field('Tên món quà',name));
-    f.append(two,pick,field('Loại quà',kind),field('Mô tả quà (người nhận thấy khi quà tới)',desc),field('Cách nhận quà (chỉ gửi qua email sau khi mở quà)',red),field(g?'Số quà còn trong kho (điền số mới khi quà tăng hoặc giảm; đã tặng '+((+g.pending||0)+(+g.opened||0))+' món)':'Số lượng',qty),
+    // admin gốc chọn kho: Làng Yên hoặc một nhà tài trợ
+    let owner=null;if(!g&&opt.owners&&opt.owners.length>1){owner=el('select','qg-sel');opt.owners.forEach(x=>{const o=el('option','',x.t);o.value=x.v;o.style.color='#111';owner.append(o)});f.append(field('Thuộc kho',owner))}
+    f.append(two,pick,field('Loại quà',kind),field('Mô tả quà (người nhận thấy khi quà tới)',desc),field('Cách nhận quà (người chơi thấy trong thông báo ở trang Tài khoản sau khi nhận quà)',red),field(g?'Số quà còn trong kho (điền số mới khi quà tăng hoặc giảm; đã tặng '+((+g.pending||0)+(+g.opened||0))+' món)':'Số lượng',qty),
       field(g?'Nạp thêm mã e-voucher (tuỳ chọn)':'Mã e-voucher (tuỳ chọn)',codes));
     const m=el('p','qg-msg');const acts=el('div','qg-acts');
     acts.append(b(g?'Lưu':'Thêm vào kho','p',async()=>{
       m.textContent='';if(!name.value.trim()){m.textContent='Hãy đặt tên món quà.';return}
       const n=parseInt(qty.value,10);if(!(n>=0)){m.textContent='Số lượng chưa đúng.';return}
-      try{await call(c,'anyen_gift_stock_save',{p_id:g?g.id:null,p_name:name.value,p_emoji:emo.value,p_desc:desc.value,p_redeem:red.value,p_quantity:n,p_codes:codes.value.trim()?codes.value:null,p_kind:kind.value,p_for:opt.admin?'langyen':'sponsor'});done(g?'Đã lưu món quà.':'Đã thêm vào kho.')}
+      try{await call(c,'anyen_gift_stock_save',{p_id:g?g.id:null,p_name:name.value,p_emoji:emo.value,p_desc:desc.value,p_redeem:red.value,p_quantity:n,p_codes:codes.value.trim()?codes.value:null,p_kind:kind.value,p_for:owner?owner.value:(opt.admin?'langyen':'sponsor')});done(g?'Đã lưu món quà.':'Đã thêm vào kho.')}
       catch(e){m.textContent=errText(e)}
     }));
     if(g)acts.append(b('Huỷ','',()=>done()));
@@ -47,8 +51,14 @@
     const m=el('p','qg-msg');
     const reload=t=>stock(host,c,opt).then(()=>{if(t){const x=host.querySelector('.qg-top-msg');if(x)x.textContent=t}});
     let list;try{list=await call(c,'anyen_gift_stock_list',{p_scope:opt.admin?null:'sponsor'})}catch(e){box.append(el('p','qg-msg',errText(e)));return}
+    // admin gốc: được nhập quà cho nhà tài trợ
+    let root=false;const owners=[{v:'langyen',t:'🎄 Kho quà Làng Yên (Ông già Noel)'}];
+    if(opt.admin){try{root=(await call(c,'anyen_my_role'))==='root_admin'}catch(e){}
+      if(root){try{(await call(c,'anyen_admin_list_sponsors',{p_filter:'all'})||[]).filter(x=>x.user_id&&(x.status==='approved'||x.status==='pending')).forEach(x=>owners.push({v:'sponsor:'+x.user_id,t:'🤝 Kho quà '+x.org_name}))}catch(e){}}}
+    opt=Object.assign({},opt,{owners:root?owners:null});
+    {const ap=el('div');box.append(ap);approvals(ap,c,()=>reload())}
     m.className='qg-msg qg-top-msg';box.append(m);
-    box.append(el('p','qg-mut',opt.admin?'Quà admin nhập vào Kho quà Làng Yên, đứng tên Ông già Noel, dùng để trao theo ước nguyện. Bên dưới là kho của từng nhà tài trợ để bạn theo dõi. Mùa quà kết thúc ngày 6/1/2027.':'Kho quà của bạn. Người chơi làm trọn hoạt động ở gian hàng của bạn tự nhận một món còn trong kho. Mùa quà kết thúc ngày 6/1/2027.'));
+    box.append(el('p','qg-mut',opt.admin?(root?'Kho quà Làng Yên đứng tên Ông già Noel, dùng để trao theo ước nguyện. Là admin gốc, bạn cũng thêm, sửa số lượng và xoá quà trong kho của từng nhà tài trợ: chọn kho ở khung thêm quà bên dưới. Nhà tài trợ vẫn thấy và sửa được quà bạn nhập. Mùa quà kết thúc ngày 6/1/2027.':'Quà admin nhập vào Kho quà Làng Yên, đứng tên Ông già Noel, dùng để trao theo ước nguyện. Bên dưới là kho của từng nhà tài trợ để bạn theo dõi; quà của nhà tài trợ do nhà tài trợ hoặc admin gốc thiết lập. Mùa quà kết thúc ngày 6/1/2027.'):'Kho quà của bạn. Người chơi làm trọn hoạt động ở gian hàng của bạn tự nhận một món còn trong kho. Mùa quà kết thúc ngày 6/1/2027.'));
     if(!list.length)box.append(el('p','qg-mut','Kho đang trống.'));
     const n=x=>+x||0,given=g=>n(g.pending)+n(g.opened);
     const groups=[];list.forEach(g=>{const k=g.sponsor?g.giver:'Làng Yên';let G=groups.find(x=>x.k===k);if(!G){G={k,items:[]};groups.push(G)}G.items.push(g)});
@@ -65,13 +75,14 @@
       if(g.description)d.append(el('p','',g.description));
       if(g.redeem)d.append(el('p','qg-mut','Cách nhận: '+g.redeem));
       const a=el('div','qg-acts');
-      if(g.active!==false&&(g.mine||opt.admin)){a.append(b('Sửa','',()=>{d.replaceWith(stockForm(c,g,reload,opt))}));
+      const can=g.can_edit!=null?!!g.can_edit:(g.mine||opt.admin);
+      if(g.active!==false&&can){a.append(b('Sửa','',()=>{d.replaceWith(stockForm(c,g,reload,opt))}));
         a.append(b('Xoá quà','d',async()=>{if(!confirm('Xoá "'+g.name+'"? Xoá là kết thúc chương trình của món quà này: không trao thêm, và quà chưa nhận sẽ tự rời Túi An Yên của người chơi. Người đã nhận vẫn giữ quà, danh sách đã tặng vẫn còn để bạn xem.'))return;try{await call(c,'anyen_gift_stock_hide',{p_id:g.id});reload('Đã xoá món quà và kết thúc chương trình của món này.')}catch(e){m.textContent=errText(e)}}))}
       const rs=el('div');if(given(g)+n(g.returned))a.append(b('Danh sách đã tặng ('+(given(g)+n(g.returned))+')','',()=>{if(rs.firstChild){rs.replaceChildren();return}recipients(rs,c,g)}));
       d.append(a,rs);box.append(d);
       });
     });
-    const nf=stockForm(c,null,reload,opt);if(opt.admin)nf.firstChild.textContent='Thêm món quà vào Kho quà Làng Yên';box.append(nf);
+    const nf=stockForm(c,null,reload,opt);if(opt.admin)nf.firstChild.textContent=root?'Thêm món quà vào kho':'Thêm món quà vào Kho quà Làng Yên';box.append(nf);
   }
   // nút trao quà cho một người
   async function award(host,c,userId,opt){
@@ -82,11 +93,26 @@
     const msg=el('input');msg.maxLength=300;msg.placeholder=opt.admin?'Lời nhắn của Ông già Noel (tuỳ chọn)':'Lời cảm ơn (tuỳ chọn)';
     const m=el('p','qg-msg');const a=el('div','qg-acts');
     a.append(b('Trao quà','p',async function(){this.disabled=true;m.textContent='';
-      try{await call(c,'anyen_award_gift',{p_user:userId,p_stock:sel.value,p_message:msg.value.trim()||null});m.textContent='Đã trao quà. Quà sẽ nằm trong Túi An Yên của người nhận ở lần vào trang tới.';if(opt.onDone)setTimeout(opt.onDone,1200)}
+      try{await call(c,'anyen_award_gift',{p_user:userId,p_stock:sel.value,p_message:msg.value.trim()||null});m.textContent='Đã trao quà. Quà nằm trong Túi An Yên của người nhận, chờ duyệt ở khung Quà chờ duyệt'+(opt.admin?' trong tab Kho quà.':' bên trên.');if(opt.onDone)setTimeout(opt.onDone,1200)}
       catch(e){this.disabled=false;m.textContent=errText(e)}}),b('Đóng','',()=>{host.replaceChildren()}));
     host.append(field('Món quà',sel),field('Lời nhắn',msg),a,m);
   }
-  const ST={pending:'Chưa nhận (đang trong Túi An Yên)',opened:'Đã nhận (đã gửi email)',returned:'Người chơi trả lại',cancelled:'Đã huỷ (hết chương trình)'};
+  // quà chờ duyệt: duyệt thì mã và cách nhận quà hiện ở trang Tài khoản người chơi; không duyệt thì quà về lại kho
+  async function approvals(host,c,after){
+    style();let r;try{r=await call(c,'anyen_gift_approvals')}catch(e){return}
+    if(!r||!r.length){host.replaceChildren();return}
+    const f=el('div','qg-row');f.style.borderColor='#d8b56b';
+    f.append(el('h4','','🔔 Quà chờ duyệt ('+r.length+')'),el('p','qg-mut','Quà đang nằm trong Túi An Yên của người chơi. Duyệt thì quà chuyển sang thông báo nhận quà ở trang Tài khoản của họ, kèm mã và cách nhận. Không duyệt thì quà về lại kho.'));
+    const m=el('p','qg-msg');
+    const go=async(ids,ok,btn)=>{if(!ok&&!confirm('Không duyệt quà này? Quà sẽ rời Túi An Yên của người chơi và về lại kho.'))return;btn.disabled=true;
+      try{await call(c,'anyen_gift_approve',{p_ids:ids,p_ok:ok});after&&after()}catch(e){btn.disabled=false;m.textContent=errText(e)}};
+    r.forEach(x=>{const d=el('div');d.style.cssText='margin-top:10px;padding-top:10px;border-top:1px solid rgba(230,200,142,.2)';
+      d.append(el('b','',x.name),el('div','qg-mut',x.gift+(r.some(y=>y.giver!==x.giver)?' · '+x.giver:'')+' · '+(x.status==='opened'?'đã nhận':'còn trong Túi An Yên')+' · '+dt(x.given_at)));
+      const a=el('div','qg-acts');const ok=b('Duyệt','p',function(){go([x.id],true,this)});const no=b('Không duyệt','d',function(){go([x.id],false,this)});a.append(ok,no);d.append(a);f.append(d)});
+    if(r.length>1){const a=el('div','qg-acts');a.append(b('Duyệt tất cả ('+r.length+')','p',function(){go(r.map(x=>x.id),true,this)}));f.append(a)}
+    f.append(m);host.replaceChildren(f);
+  }
+  const ST={pending:'Chưa nhận (đang trong Túi An Yên)',opened:'Đã nhận (đã báo ở trang Tài khoản)',returned:'Người chơi trả lại',cancelled:'Đã huỷ (hết chương trình)'};
   const dt=x=>x?new Date(x).toLocaleString('vi-VN'):'';
   async function recipients(host,c,g){
     style();host.replaceChildren(el('p','qg-mut','Đang tải…'));
@@ -98,11 +124,12 @@
     const tr=(cells,h)=>{const row=el('tr');cells.forEach(x=>{const td=el(h?'th':'td','',x);td.style.cssText='text-align:left;padding:5px 6px;border-bottom:1px solid rgba(230,200,142,.2);vertical-align:top';row.append(td)});return row};
     const em=r.some(x=>x.email);
     t.append(tr(['Người chơi'].concat(em?['Email']:[],['Trạng thái','Ngày tặng','Ngày nhận']),true));
-    r.forEach(x=>t.append(tr([x.name].concat(em?[x.email]:[],[ST[x.status]||x.status,dt(x.given_at),dt(x.opened_at)]))));
+    const stx=x=>x.status==='opened'&&x.approved===false?'Đã nhận, chờ duyệt':(ST[x.status]||x.status);
+    r.forEach(x=>t.append(tr([x.name].concat(em?[x.email]:[],[stx(x),dt(x.given_at),dt(x.opened_at)]))));
     const wrap=el('div');wrap.style.overflowX='auto';wrap.append(t);host.append(wrap);
     const a=el('div','qg-acts');a.append(b('⬇ Xuất Excel','p',()=>{
       const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
-      const rows=[['Món quà','Người tặng','Người chơi'].concat(em?['Email']:[],['Trạng thái','Mã quà','Ngày tặng','Ngày nhận'])].concat(r.map(x=>[g.name,g.giver==='Ông già Noel'?'Làng Yên':g.giver,x.name].concat(em?[x.email]:[],[ST[x.status]||x.status,x.code||'',dt(x.given_at),dt(x.opened_at)])));
+      const rows=[['Món quà','Người tặng','Người chơi'].concat(em?['Email']:[],['Trạng thái','Mã quà','Ngày tặng','Ngày nhận'])].concat(r.map(x=>[g.name,g.giver==='Ông già Noel'?'Làng Yên':g.giver,x.name].concat(em?[x.email]:[],[stx(x),x.code||'',dt(x.given_at),dt(x.opened_at)])));
       const csv='﻿'+rows.map(z=>z.map(q).join(',')).join('\r\n');
       const u=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const l=el('a');l.href=u;l.download='danh-sach-qua-'+g.name.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').replace(/[^a-zA-Z0-9]+/g,'-').toLowerCase()+'.csv';document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}));
     host.append(a);
@@ -149,5 +176,5 @@
       const u=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const l=el('a');l.href=u;l.download='loi-nguoi-choi.csv';document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}));
     f.append(a);host.append(f);
   }
-  window.anyenGiftUI={stock,award,recipients,campaign,invite,errText,answers};
+  window.anyenGiftUI={stock,award,recipients,campaign,invite,errText,answers,approvals};
 })();
