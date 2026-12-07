@@ -2210,7 +2210,7 @@
       if(tint.k!==tint.want){tint.k+=Math.sign(tint.want-tint.k)*Math.min(Math.abs(tint.want-tint.k),dt/3);const k=tint.k;/* chuyển màu trong khoảng 3 giây, chỉ đổi sắc ánh sáng, không tăng độ sáng */
         st.sc.background.copy(T0.bg).lerp(tmpC.copy(tint.c).lerp(darkC,.55),.6*k);st.hemi.color.copy(T0.hemi).lerp(tint.c,.7*k);st.key.color.copy(T0.key).lerp(tint.c,.55*k);sky.color.copy(T0.sky).lerp(tint.c,.6*k);if(lamp)lamp.color.copy(T0.lamp).lerp(tint.c,.6*k);skyM.color.copy(T0.sm).lerp(tint.c,.5*k)}});
     let act=null;
-    {let fin=null;st.busy=()=>!!act&&act!==fin&&act.phase!=='done';st.markFin=()=>{fin=act};st.stop=()=>{stopAct();rmHint('Đã dừng · bấm ✦ Hoạt động để chọn việc khác')}}
+    {let fin=null;st.busy=()=>!!act&&act!==fin&&act.phase!=='done';st.markFin=()=>{fin=act};/* 06/12 (người dùng dặn): đang cắm bình lan vẫn đi lại được để tới gần kệ, đài chọn hoa */st.walkOK=()=>!!act&&(act.k==='tuoi'||act.k==='cam'&&act.phase!=='done');st.stop=()=>{stopAct();rmHint('Đã dừng · bấm ✦ Hoạt động để chọn việc khác')}}
     function stopAct(){if(act&&act.id)clearInterval(act.id);if(act&&act.mesh&&act.phase!=='done')st.sc.remove(act.mesh);if(act&&act.jar!=null)jarCol(act.jar,act.jar);act=null;st.tapAny=null;tint.want=0}
     function hitColor(ray){for(const h of ray.intersectObjects(st.sc.children,true)){let o=h.object,vis=o.isMesh;for(let p=o;p&&vis;p=p.parent)if(!p.visible)vis=false;if(!vis)continue;
         let m=o.material;if(Array.isArray(m))m=m[h.face?h.face.materialIndex:0];if(!m||!m.color||(m.transparent&&m.opacity<.3))continue;return {h,c:m.color}}return null}
@@ -2228,9 +2228,9 @@
     /* 28/11: mọi hoạt động bắt đầu bằng chạm đồ vật, bảng bên phải chỉ còn hướng dẫn */
     const note=t=>'<p class="rm-note">'+t+'</p>';
     function render(){const k=PK(cur);
-      if(act&&act.k==='tuoi'){const n=leftSmall();rmPanel.innerHTML='<p>🚿 <b>Chăm lan</b> · '+(n?'Hôm nay còn '+n+' chậu lan nhỏ. Tìm chậu nào còn nhỏ, chạm vào để tưới chậm rồi nhìn lan vươn lên.':'Lan đã lớn đều.')+'</p>'+note('Chạm bình tưới trên đài lan để dừng');return}
+      if(act&&act.k==='tuoi'){const n=leftSmall();rmPanel.innerHTML='<p>🚿 <b>Chăm lan</b> · '+(n?'Hôm nay còn '+n+' chậu lan nhỏ. Chạm sàn để đi tới gần, chạm chậu còn nhỏ để tưới chậm rồi nhìn lan vươn lên.':'Lan đã lớn đều.')+'</p>'+note('Chạm bình tưới trên đài lan để dừng');return}
       if(act&&act.k==='cam'){const kk=PK(act.kind),ph=act.phase;
-        rmPanel.innerHTML='<p>💐 <b>Cắm bình lan</b> · '+(ph==='pick'?'Chạm một chậu lan đang nở để chọn một cành hoa.':ph==='vase'?'Chạm một trong sáu chiếc bình trên bàn Sắc để cắm cành '+kk.name+'.':ph==='store'?'Cành '+kk.name+' trong '+LAN_VASE_N[act.jar].toLowerCase()+' màu '+MAU[act.col][0]+'. Chạm đĩa màu trước bình để đổi màu, rồi chạm bình lần nữa để cất vào Túi An Yên; chạm bình khác để đổi dáng.':'Bình lan đã vào Túi An Yên. Mang Yên về đời thực: hôm nay tưới một chậu cây thật, hoặc cắm một cành hoa nhỏ nơi bàn làm việc.')+'</p>'+
+        rmPanel.innerHTML='<p>💐 <b>Cắm bình lan</b> · '+(ph==='pick'?'Chạm một chậu lan đang nở để chọn một cành hoa. Chạm sàn để đi lại gần kệ, kéo để nhìn quanh.':ph==='vase'?'Chạm một trong sáu chiếc bình trên bàn Sắc để cắm cành '+kk.name+'.':ph==='store'?'Cành '+kk.name+' trong '+LAN_VASE_N[act.jar].toLowerCase()+' màu '+MAU[act.col][0]+'. Chạm đĩa màu trước bình để đổi màu, rồi chạm bình lần nữa để cất vào Túi An Yên; chạm bình khác để đổi dáng.':'Bình lan đã vào Túi An Yên. Mang Yên về đời thực: hôm nay tưới một chậu cây thật, hoặc cắm một cành hoa nhỏ nơi bàn làm việc.')+'</p>'+
           '';return}
       if(act&&act.k==='nam'){rmPanel.innerHTML='<p>🎨 <b>Tìm năm sắc</b> · '+(act.done?'Năm sắc của bạn lúc này. Lát nữa ra ngoài, thử tìm lại vài màu trong số này quanh mình.':'Nhìn chậm quanh nhà kính, chạm vào năm màu khác nhau mà bạn thấy: cánh hoa, chậu đất, chiếc lá, sàn gỗ…')+'</p>'+
         '<div class="rm-row">'+[0,1,2,3,4].map(i=>{const f=act.found[i];return '<span style="font-size:13px;padding:3px 8px;border-radius:999px;border:1px solid #c8a96a44">'+(f?dot(f.hex)+f.n:dot('',1)+'<span style="opacity:.5">…</span>')+'</span>'}).join('')+'</div>'+
@@ -2242,7 +2242,7 @@
       rmPanel.innerHTML='<p>'+(sess?'🧘 '+(PK(sess.i).look)+' · còn '+sess.left+'s':k?'<b>'+k.name+'</b> <i>'+k.sci+'</i> · '+k.note:'Sắc là cửa của mắt. Chọn một chậu lan, nhìn thật chậm, không cần gọi tên điều mình thấy.')+'</p>'+
         (sess?note('Chạm chậu lan để dừng'):'<ul class="rm-guide">'+
           (k?'<li>🧘 Chạm chậu lan này lần nữa để thiền ngắm hoa 2 phút</li>':'<li>🌸 Chạm một chậu lan để ngắm gần, chạm lần nữa để thiền ngắm hoa 2 phút</li>')+
-          (leftSmall()?'<li>🚿 Chạm bình tưới trên đài lan, tìm '+leftSmall()+' chậu lan còn nhỏ để tưới</li>':'')+(G.vase?'':'<li>✂️ Chạm chiếc kéo trên bàn Sắc (sát tường phải) để chọn một cành, cắm một bình lan mang về</li>')+'<li>🎨 Chạm bảng màu trên bàn Sắc để Tìm năm sắc</li><li>🌈 Chọn một bình màu trên bàn Sắc để ngồi cùng Một màu hôm nay</li></ul>')+
+          (leftSmall()?'<li>🚿 Chạm bình tưới trên đài lan, tìm '+leftSmall()+' chậu lan còn nhỏ để tưới</li>':'')+('<li>✂️ Chạm chiếc kéo trên bàn Sắc (sát tường phải) để chọn một cành, cắm một bình lan mang về</li>')+'<li>🎨 Chạm bảng màu trên bàn Sắc để Tìm năm sắc</li><li>🌈 Chọn một bình màu trên bàn Sắc để ngồi cùng Một màu hôm nay</li></ul>')+
         '<p class="rm-quote">🌀 Muốn sang cảnh Viverse “ORCHID hoa lan”, hãy ra Cổng Viverse bên hông nhà.</p>'}
     const LOOKS=['Thở vào, mắt mở nhẹ. Thở ra, để ánh nhìn mềm lại.','Nhìn màu sắc như lần đầu được thấy.','Nếu ý nghĩ trôi đi, nhẹ nhàng đưa mắt về bông hoa.','Nhìn cả khoảng trống quanh bông hoa.','Một bông hoa nở không vội. Hơi thở cũng không cần vội.','Mỉm cười với bông hoa, rồi khép mắt một hơi thở.'];
     const MAU_LOOKS={40:'Màu này đang ở đâu trong lòng bạn? Không cần trả lời, chỉ cần cảm.',20:'Thở ra thật dài · vai mềm xuống'};
@@ -2303,7 +2303,7 @@
     G.small.forEach(i=>{if(isSmall(i))setSize(i,.4)});
     // camera: nhân vật đang đi thì tạm giữ một góc máy (world3d st.camOv), bước đi là trả về sau lưng nhân vật
     const view={yaw:null,pitch:null};
-    function camTo(tx,ty,tz,d,yaw,pitch){const asp=st.cam.aspect||1.6;if(asp<1)d=d/Math.sqrt(asp);{const cy=Math.cos(yaw)*Math.cos(pitch),sy=Math.sin(yaw)*Math.cos(pitch);/* máy quay luôn ở trong vách kính (lòng nhà ±5,3 m) */if(cy>.05)d=Math.min(d,(4.9-tz)/cy);if(cy<-.05)d=Math.min(d,(-4.9-tz)/cy);if(sy>.05)d=Math.min(d,(4.9-tx)/sy);if(sy<-.05)d=Math.min(d,(-4.9-tx)/sy);d=Math.max(.8,d)}
+    function camTo(tx,ty,tz,d,yaw,pitch){/* 06/12: đang đi mà chạm chọn hoa, chậu, bình thì dừng bước để máy quay tới góc đó (đi lại khi cắm hoa, tưới lan) */if(st.walk&&st.walk.dest){st.walk.dest=null;st.walk.route=null;st.walk.prog=null}const asp=st.cam.aspect||1.6;if(asp<1)d=d/Math.sqrt(asp);{const cy=Math.cos(yaw)*Math.cos(pitch),sy=Math.sin(yaw)*Math.cos(pitch);/* máy quay luôn ở trong vách kính (lòng nhà ±5,3 m) */if(cy>.05)d=Math.min(d,(4.9-tz)/cy);if(cy<-.05)d=Math.min(d,(-4.9-tz)/cy);if(sy>.05)d=Math.min(d,(4.9-tx)/sy);if(sy<-.05)d=Math.min(d,(-4.9-tx)/sy);d=Math.max(.8,d)}
       if(st.walk&&!st.camOv){const f=new THREE.Vector3();st.cam.getWorldDirection(f);st.dist=d+1;st.pitch=Math.asin(Math.max(-1,Math.min(1,-f.y)));st.yaw=Math.atan2(-f.x,-f.z);st.target.copy(st.cam.position).addScaledVector(f,st.dist);st.target.y-=.4;st.camOv=true}
       want.tx=tx;want.ty=ty;want.tz=tz;want.dist=d;view.yaw=st.yaw+Math.atan2(Math.sin(yaw-st.yaw),Math.cos(yaw-st.yaw));view.pitch=pitch;st.yawC=view.yaw}
     const potView=i=>{const p=new THREE.Vector3();pots[i].getWorldPosition(p);camTo(p.x,p.y+.45,p.z,1.9,Math.abs(p.x)>3.5?-Math.sign(p.x)*1.05:Math.atan2(p.x,4)*.5,.3)},homeView=()=>camTo(0,.9,-1.2,4.6,0,.32);
@@ -2321,8 +2321,8 @@
     /* 01/12 (chị dặn): Cắm bình lan là hoạt động riêng, không cần tưới xong trước; chạm kéo cắt cành trên bàn Sắc (một bình mỗi ngày) */
     function tapShears(){if(pour)return;stopSess();
       if(act&&act.k==='cam'&&act.phase!=='done'){stopAct();rmHint('Đã dừng cắm bình · chạm kéo khi muốn cắm tiếp');render();return}
-      if(G.vase){stopAct();rmHint('💐 Hôm nay bạn đã cắm một bình lan rồi · mai ghé lại nhé. Ngoài đời, thử cắm một cành hoa nhỏ nơi bàn làm việc');render();return}
-      stopAct();homeView();act={k:'cam',phase:'pick'};strike(659,2,.04);rmHint('✂️ Chạm một chậu lan đang nở để chọn một cành hoa cắm bình');render()}
+      /* 06/12 (người dùng dặn): bỏ giới hạn một bình mỗi ngày, cắm bao nhiêu bình cũng được */
+      stopAct();homeView();act={k:'cam',phase:'pick'};strike(659,2,.04);rmHint('✂️ Chạm một chậu lan đang nở để chọn một cành · chạm sàn để đi lại gần kệ');render()}
     rTap(st,can,tapCan);rHit(st,CAN_P.x,.45,CAN_P.z,.36,.3,.3,tapCan);
     // giọt nước và hoạt ảnh tưới
     const drops=[],dropM=new THREE.MeshBasicMaterial({color:'#cfeaf5',transparent:true,opacity:.85});
@@ -2343,7 +2343,7 @@
     function shake(i){shakes[i]=performance.now();strike(880,.8,.03)}
     function wetDone(i){if(!G.wet.includes(i))G.wet.push(i);saveG();if(st.run)strike(392,4,.06,[[1,1],[2.76,.2]]);const n=leftSmall();
       if(n){rmHint('🌱 '+PK(i).name+' đã nở hoa · còn '+n+' chậu lan nhỏ, tìm thử xem');if(act&&act.k==='tuoi')setTimeout(()=>{if(act&&act.k==='tuoi'&&!pour)homeView()},1800)}
-      else{if(act&&act.k==='tuoi')act=null;rmHint('🌸 Bạn đã tưới đủ '+G.small.length+' chậu, lan nở đều cả nhà kính · thở ra một hơi thật chậm'+(G.vase?'':' · muốn cắm bình thì chạm chiếc kéo trên bàn Sắc'))}render()}
+      else{if(act&&act.k==='tuoi')act=null;rmHint('🌸 Bạn đã tưới đủ '+G.small.length+' chậu, lan nở đều cả nhà kính · thở ra một hơi thật chậm'+' · muốn cắm bình thì chạm chiếc kéo trên bàn Sắc')}render()}
     // cắm bình: một cành của dòng lan đã chọn, đặt vào một trong sáu bình màu bên phải bàn Sắc
     /* 02/12 (chị dặn): cắm cả cành lan như ở chậu, hai ba cành nhiều bông, không cắm một bông */
     function branch(k){const g=new THREE.Group(),ar=Math.min(1.2,k.arch||.5),base=new THREE.Vector3(0,0,0),mid=new THREE.Vector3(.02,.3,0),top=new THREE.Vector3(.12*ar+.04,.5,.05*ar);
@@ -2390,13 +2390,13 @@
         after:c=>{if(act!==a||!st.run)return;if(c!=='redo'&&c!=='drop'){G.vase=true;saveG()}if(c==='place'){rmHint('🏡 Bình lan ở lại trên bàn Nhà Sắc · Mang Yên về: hôm nay cắm một cành hoa nhỏ nơi bàn làm việc');return}
           if(a.mesh){st.sc.remove(a.mesh);a.mesh=null}jarCol(a.jar,a.jar);if(c==='redo')return;act=null;homeView();rmHint(c==='drop'?'🍃 Đã buông bỏ bình lan. Cành hoa đã cho bạn một lúc ngắm nhìn':'🎒 Bình lan đã vào Túi An Yên · Mang Yên về: hôm nay cắm một cành hoa nhỏ nơi bàn làm việc, hoặc tưới một chậu cây thật');render()}})}
     /* lời mời tưới hiện sau lời chào của nhà (lời nhắc trong 1,5 giây đầu chỉ vào bảng hướng dẫn) */
-    const smallHint=()=>{const n=leftSmall();if(st.run&&n&&!G.vase&&!act&&!sess)rmHint('🌱 Hôm nay có '+n+' chậu lan còn nhỏ trong nhà kính · tìm và chạm vào chậu nhỏ để tưới');else if(st.run&&!act&&!sess)rmHint('Nhà Sắc · chạm một chậu lan để ngắm gần · bấm ✦ Hoạt động để chọn việc khác')};
+    const smallHint=()=>{const n=leftSmall();if(st.run&&n&&!act&&!sess)rmHint('🌱 Hôm nay có '+n+' chậu lan còn nhỏ trong nhà kính · tìm và chạm vào chậu nhỏ để tưới');else if(st.run&&!act&&!sess)rmHint('Nhà Sắc · chạm một chậu lan để ngắm gần · bấm ✦ Hoạt động để chọn việc khác')};
     /* bảng chọn hoạt động lần đầu vào nhà */
     const bigPot=()=>{const L=[0,1,2,3,4,5].filter(i=>!isSmall(i));return L.length?L[Math.floor(Math.random()*L.length)]:0};
     const chooser=roomChoose(st,'nha_hoa_lan_2','Hôm nay, bạn muốn làm gì trong Nhà Sắc?',[
       {icon:'🧘',t:'Thiền ngắm hoa',s:'2 phút nhìn thật chậm một chậu lan',go:()=>startSess(bigPot())},
       {icon:'🚿',t:'Tưới lan',s:leftSmall()?'Tưới '+leftSmall()+' chậu lan còn nhỏ, nhìn lan vươn lên nở hoa':'Hôm nay lan đã được tưới đủ',go:()=>tapCan()},
-      {icon:'💐',t:'Cắm bình lan',s:G.vase?'Hôm nay bạn đã cắm một bình rồi':'Chọn một cành lan, cắm vào bình, cất vào Túi An Yên',go:()=>tapShears()},
+      {icon:'💐',t:'Cắm bình lan',s:'Chọn một cành lan, cắm vào bình, cất vào Túi An Yên',go:()=>tapShears()},
       {icon:'🎨',t:'Tìm năm sắc',s:'Chạm năm màu bạn thấy quanh nhà kính',go:()=>tapPalette()},
       {icon:'🌈',t:'Một màu hôm nay',s:'Chọn một màu hợp lòng mình, ngồi cùng màu ấy 1 phút',go:()=>{camTo(TBX,.95,JZ,1.6,-Math.PI/2,.4);rmHint('🌈 Chạm một bình màu trên bàn Sắc để chọn màu hôm nay')}}],
       ()=>smallHint());

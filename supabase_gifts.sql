@@ -128,18 +128,39 @@ as $$ select user_id from public.anyen_sponsors where user_id = auth.uid() and s
 create or replace function public.anyen_my_wish() returns jsonb language sql stable security definer set search_path to ''
 as $$ select jsonb_build_object('wish',w.wish,'topic',w.topic,'status',w.status,'updated_at',w.updated_at) from public.anyen_wishes w where w.user_id = auth.uid() $$;
 
+-- Treo ước nguyện (06/12/2026): lưu điều ước mới nhất, rồi tự đặt một quà Làng Yên vào Túi An Yên nếu kho còn quà và tài khoản chưa giữ quà Làng Yên.
+-- Quà chờ admin duyệt (khung Quà chờ duyệt). Admin không duyệt thì điều ước thành 'declined' và không tự nhận quà nữa.
+-- Trả về điều ước kèm 'gift': awarded | has_gift | no_stock | declined | closed.
 create or replace function public.anyen_save_wish(p_wish text, p_topic text default null) returns jsonb language plpgsql security definer set search_path to ''
 as $$
 declare v_uid uuid := auth.uid(); v_email text := public.anyen_my_email(); v_wish text := left(btrim(coalesce(p_wish,'')),300); v_st text;
+ s public.anyen_gift_stock; v_cid uuid; v_code text; v_aid uuid; v_res text := 'has_gift';
 begin
  if v_uid is null or v_email is null then raise exception 'Cần đăng nhập bằng email để ông già Noel gửi quà'; end if;
  if not public.anyen_xmas_wish_open() then raise exception 'Mùa treo điều ước đã khép lại'; end if;
  if v_wish = '' then raise exception 'Hãy viết điều ước'; end if;
  select status into v_st from public.anyen_wishes where user_id = v_uid for update;
- if v_st is not null and v_st <> 'pending' then raise exception 'Điều ước đã được ông già Noel đọc rồi'; end if;
  insert into public.anyen_wishes(user_id,email,wish,topic) values (v_uid, v_email, v_wish, left(nullif(btrim(coalesce(p_topic,'')),''),40))
  on conflict (user_id) do update set wish = excluded.wish, topic = excluded.topic, email = excluded.email, updated_at = now();
- return public.anyen_my_wish();
+ if v_st = 'declined' then v_res := 'declined';
+ elsif not public.anyen_xmas_gift_open() then v_res := 'closed';
+ elsif not exists(select 1 from public.anyen_gift_awards where lower(email) = v_email and giver_key = 'langyen' and status in ('pending','opened')) then
+  select * into s from public.anyen_gift_stock where sponsor_id is null and active and remaining > 0 order by created_at limit 1 for update skip locked;
+  if s.id is null then v_res := 'no_stock';
+  else
+   select id, code into v_cid, v_code from public.anyen_gift_codes where stock_id = s.id and award_id is null order by id limit 1 for update skip locked;
+   begin
+    insert into public.anyen_gift_awards(user_id,email,stock_id,source,giver,gift_name,gift_emoji,gift_desc,redeem,code,created_by,giver_key)
+     values (v_uid, v_email, s.id, 'wish', s.giver, s.name, s.emoji, s.description, s.redeem, v_code, s.created_by, 'langyen') returning id into v_aid;
+    if v_cid is not null then update public.anyen_gift_codes set award_id = v_aid where id = v_cid; end if;
+    update public.anyen_gift_stock set remaining = remaining - 1, updated_at = now() where id = s.id;
+    update public.anyen_wishes set status = 'approved', updated_at = now() where user_id = v_uid;
+    v_res := 'awarded';
+   exception when unique_violation then v_res := 'has_gift';
+   end;
+  end if;
+ end if;
+ return public.anyen_my_wish() || jsonb_build_object('gift', v_res);
 end $$;
 
 -- ---------- kho quà (admin và nhà tài trợ đã duyệt) ----------
@@ -551,6 +572,8 @@ begin
    update public.anyen_gift_awards set approved_at = now(), approved_by = auth.uid(), status = 'opened', opened_at = coalesce(opened_at, now()) where id = r.id;
   else
    update public.anyen_gift_awards set status = 'cancelled', cancelled_at = now() where id = r.id;
+   -- quà theo ước nguyện không được duyệt: điều ước thành 'declined', không tự nhận quà Làng Yên nữa
+   update public.anyen_wishes w set status = 'declined', updated_at = now() from public.anyen_gift_awards a where a.id = r.id and a.source = 'wish' and w.user_id = a.user_id;
    update public.anyen_gift_codes set award_id = null where award_id = r.id;
    update public.anyen_gift_stock set remaining = least(quantity, remaining + 1), updated_at = now() where id = r.stock_id and active;
   end if;

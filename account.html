@@ -214,7 +214,7 @@ ul.soon{margin:10px 0 0;padding-left:20px;color:var(--mut);font-size:14px}
 
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
-<script src="js/qua-quan-ly.js?v=2f5d3f18"></script>
+<script src="js/qua-quan-ly.js?v=cddd6f85"></script>
 <script>
 (function(){
 'use strict';
@@ -448,6 +448,7 @@ async function loadNoti(){
    d.appendChild(ob);
   }
   list.appendChild(d);
+  if(g.status==='opened'&&g.approved!==false){try{var an=JSON.parse(localStorage.getItem('anyen-gift-announced')||'[]');if(an.indexOf(g.id)<0){an.unshift(g.id);localStorage.setItem('anyen-gift-announced',JSON.stringify(an.slice(0,100)))}}catch(_){}}
  });
  try{var keys=gifts.map(function(g){return g.id+':'+(g.status==='opened'&&g.approved===false?'wait':g.status)});localStorage.setItem(NSEEN,JSON.stringify(keys.concat(seen.filter(function(k){return keys.indexOf(k)<0})).slice(0,200)))}catch(_){}
  if(location.hash==='#thong-bao')setTimeout(function(){box.scrollIntoView({behavior:'smooth',block:'start'})},200);

@@ -118,7 +118,7 @@
         '<circle cx="120" cy="18" r="14" fill="url(#l2TwW)"/><path d="M120 6l3 7.4 7.9.5-6.1 5.1 2 7.7-6.8-4.3-6.8 4.3 2-7.7-6.1-5.1 7.9-.5z" fill="#fff6dc" stroke="#ffe3a0" stroke-width=".6"/>'}
     return '<svg class="l2-art l2-lp" id="l2Tree" viewBox="0 0 240 220" aria-hidden="true">'+o+'</svg>'}
   async function sendUp(greet,w){try{if(typeof window.anyenAuthClient!=='function')return;const c=await window.anyenAuthClient();if(!c)return;
-    if(greet)await c.rpc('anyen_save_greeting',{p_pick:w.w,p_to:w.to||null,p_message:w.txt||null,p_name:guestName()||null});else await c.rpc('anyen_save_wish',{p_wish:w.w+(w.txt?': '+w.txt:''),p_topic:w.w})}catch(e){}}
+    if(greet)await c.rpc('anyen_save_greeting',{p_pick:w.w,p_to:w.to||null,p_message:w.txt||null,p_name:guestName()||null});else{await c.rpc('anyen_save_wish',{p_wish:w.w+(w.txt?': '+w.txt:''),p_topic:w.w});if(window.anyenGifts)window.anyenGifts.refresh()}}catch(e){}}
   function treeOpen(greet){const C=greet?TGC:TWC,list=LSj(greet?TG_KEY:TW_KEY,[]);
     show('<h3>'+(greet?'🎄 Cây thông lời chúc':'🌟 Cây thông ước nguyện')+'</h3>'+treeSvg(greet,Array.isArray(list)?list:[])+'<p>'+(greet?'Bạn muốn gửi lời chúc gì tới người mình thương?':'Đêm Giáng sinh này, bạn mơ ước điều gì cho mình?')+'</p>'+
       (greet?'<input data-to maxlength="30" placeholder="Gửi tới ai? Ví dụ: Mẹ, Bố, bạn thân"><input maxlength="80" placeholder="Vài chữ gửi kèm (không bắt buộc)">':'<input maxlength="80" placeholder="Viết mơ ước của bạn (không bắt buộc)">')+
@@ -525,7 +525,7 @@
   const ORCH_ID=['ho_diep','dia_lan','hoang_thao','lan_hai','vu_nu','vanda'];
   const VASE_N=['Bình trụ','Bình cổ cao','Bình bầu','Bình miệng loe','Bát cắm thấp','Ống tre'],VASE_M=[104,92,100,98,132,96];
   const VASE_P=['M42 104h36v44a2 2 0 0 1-2 2H44a2 2 0 0 1-2-2z','M52 92h16v14c10 6 14 16 14 26 0 12-8 18-22 18s-22-6-22-18c0-10 4-20 14-26z','M50 100h20v6c12 4 18 14 18 24 0 14-12 20-28 20s-28-6-28-20c0-10 6-20 18-24z','M36 98h48l-14 22v28a2 2 0 0 1-2 2H52a2 2 0 0 1-2-2v-28z','M30 132h60c0 12-12 18-30 18s-30-6-30-18z','M46 96h28v54H46z'];
-  const lanVaseDone=()=>{const G=LSj('yenLanTuoi',null);return !!(G&&G.d===today()&&G.vase)||LSj('yenLanVaseLite','')===today()};
+  /* 06/12 (người dùng dặn): bỏ giới hạn một bình mỗi ngày */const lanVaseDone=()=>false;
   function vaseSvg(k,j,c,w){const m=VASE_M[j],col=MAU[c][1],O=k!=null?ORCH[k]:null;let br='';
     if(O){const bx=60,by=m+4,qp=(p0,p1,p2,t)=>[(1-t)*(1-t)*p0[0]+2*(1-t)*t*p1[0]+t*t*p2[0],(1-t)*(1-t)*p0[1]+2*(1-t)*t*p1[1]+t*t*p2[1]];
       br=[[[62,m-36],[86,m-74],5],[[52,m-30],[30,m-58],4],[[60,m-46],[66,m-88],3]].map(([c1,end,n])=>{const p0=[bx,by];let s='<path d="M'+bx+' '+by+'Q'+c1[0]+' '+c1[1]+' '+end[0]+' '+end[1]+'" stroke="#4a7a3a" stroke-width="1.6" fill="none"/>';

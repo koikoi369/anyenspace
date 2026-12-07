@@ -33,6 +33,30 @@
     gifts=error||!Array.isArray(data)?[]:data;ready=true;render();dot();
     const fresh=gifts.find(g=>g.status==='pending'&&!g.shown);
     if(fresh)scene(fresh);
+    else{const ok=gifts.find(g=>g.status==='opened'&&g.approved!==false&&announced().indexOf(g.id)<0);if(ok)approvedScene(ok)}
+  }
+  // Quà đã được duyệt: trao cho người chơi ngay nếu đang online (kiểm tra nhẹ mỗi phút khi còn quà chờ duyệt), không thì ở lần vào trang kế tiếp.
+  // Báo một lần trên mỗi máy (khoá anyen-gift-announced), kèm đường tới thông báo hướng dẫn nhận quà ở trang cá nhân.
+  const ANN='anyen-gift-announced';
+  const SANTA_SVG='<svg viewBox="0 0 160 150" width="150" height="140" aria-hidden="true" style="display:block;margin:0 auto"> <ellipse cx="80" cy="142" rx="54" ry="5" fill="#000" opacity=".25"/> <path d="M50 140 L56 92 Q80 82 104 92 L110 140 Z" fill="#b8473c"/> <rect x="50" y="118" width="60" height="7" fill="#3a2a1c"/><rect x="76" y="117" width="9" height="9" rx="1.5" fill="none" stroke="#f3d38a" stroke-width="2"/> <path d="M78 92 L82 92 L82 140 L78 140Z" fill="#f6efe0" opacity=".9"/> <path d="M57 98 Q42 108 50 122" stroke="#b8473c" stroke-width="10" fill="none" stroke-linecap="round"/> <circle cx="50" cy="122" r="5" fill="#f6efe0"/> <path d="M103 98 Q120 104 124 114" stroke="#b8473c" stroke-width="10" fill="none" stroke-linecap="round"/> <circle cx="125" cy="116" r="5" fill="#f6efe0"/> <g class="qgsGift"><g transform="translate(118 100) rotate(-8)"><rect x="0" y="6" width="26" height="22" rx="2" fill="#d8b56b"/><rect x="11" y="6" width="5" height="22" fill="#b8473c"/><rect x="-1" y="2" width="28" height="7" rx="1.5" fill="#e6c88e"/><rect x="11" y="2" width="5" height="7" fill="#b8473c"/><path d="M13.5 2 q-8 -9 -10 -1 q3 3 10 1 q8 -9 10 -1 q-3 3 -10 1" fill="#b8473c"/></g></g> <circle cx="80" cy="66" r="18" fill="#f2d2b6"/> <path d="M60 70 Q62 100 80 104 Q98 100 100 70 Q92 80 80 78 Q68 80 60 70Z" fill="#f6efe0"/> <path d="M72 79 Q80 75 88 79 Q80 83 72 79Z" fill="#fff"/> <circle cx="73" cy="64" r="2" fill="#3a2a1c"/><circle cx="87" cy="64" r="2" fill="#3a2a1c"/> <circle cx="80" cy="71" r="3" fill="#e8a593"/> <path d="M61 56 Q64 30 92 30 Q112 34 116 52 L110 54 Q104 42 96 42 Q80 40 99 56Z" fill="#b8473c"/> <rect x="59" y="52" width="42" height="8" rx="4" fill="#f6efe0"/> <circle cx="114" cy="55" r="5" fill="#f6efe0"/> </svg>';
+  function announced(){try{return JSON.parse(localStorage.getItem(ANN)||'[]')}catch(e){return[]}}
+  function markAnnounced(id){try{const a=announced();if(a.indexOf(id)<0){a.unshift(id);localStorage.setItem(ANN,JSON.stringify(a.slice(0,100)))}}catch(e){}}
+  function approvedScene(g){
+    if(document.getElementById('qgsScene'))return;markAnnounced(g.id);
+    const santa=g.giver===SANTA;
+    const wrap=el('div','position:fixed;inset:0;z-index:9000;background:rgba(8,14,24,.72);display:flex;align-items:center;justify-content:center;padding:18px;opacity:0;transition:opacity .6s;font-family:Cambria,Noto Serif,Georgia,serif');
+    wrap.id='qgsScene';wrap.setAttribute('role','dialog');wrap.setAttribute('aria-label','Chúc mừng bạn đã được nhận quà');
+    const card=el('div','max-width:400px;width:100%;text-align:center;color:#f6ead2;background:#1a2433;border:1px solid #e6c88e66;border-radius:22px;padding:22px 18px');
+    // quà Làng Yên: hình ông già Noel trao quà (SVG nhỏ, không tải thêm tệp); quà nhà tài trợ giữ biểu tượng món quà
+    let top;if(santa){top=el('div','animation:qgsSantaIn 1.2s ease-out both');top.innerHTML=SANTA_SVG;const st=el('style');st.textContent='@keyframes qgsSantaIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}@keyframes qgsGiftBob{50%{transform:translate(0,-3px)}}.qgsGift{animation:qgsGiftBob 2.8s ease-in-out infinite}@media (prefers-reduced-motion:reduce){.qgsGift{animation:none}}';card.append(st)}
+    else top=el('div','font-size:46px;line-height:1',g.emoji||'🎁');
+    card.append(top,el('div','font-size:19px;margin:10px 0 6px;color:#f3d38a','🎄 Chúc mừng bạn đã nhận được món quà Giáng sinh từ '+(santa?'Làng Yên':g.giver)+'! 🎁'),
+      el('p','font-size:15px;line-height:1.6;margin:0','Mong món quà nhỏ mang đến cho bạn thật nhiều niềm vui, yêu thương và những khoảnh khắc ấm áp. Chúc bạn một mùa Giáng sinh an lành, hạnh phúc và ngập tràn những điều tốt đẹp! ❤'),
+      el('p','font-size:13px;line-height:1.6;margin:8px 0 0;color:#e2cda0','“'+g.name+'” từ '+(santa?'Làng Yên':g.giver)+'. Mã và cách nhận quà ở trang cá nhân, mục Thông báo.'));
+    const row=el('div','display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px');
+    const go=el('a',btnMain+';text-decoration:none;display:inline-flex;align-items:center','Xem cách nhận quà');go.href='account.html?next=index.html#thong-bao';
+    const later=el('button',btnCss,'Để sau');later.type='button';later.onclick=()=>{wrap.style.opacity='0';setTimeout(()=>wrap.remove(),600)};
+    row.append(go,later);card.append(row);wrap.append(card);document.body.append(wrap);requestAnimationFrame(()=>wrap.style.opacity='1');
   }
 
   // ---------- cảnh trao quà ----------
@@ -182,7 +206,8 @@
     async boothVisit(booth){const u=await emailUser();if(!u)return false;try{const {data,error}=await client.rpc('anyen_booth_visit',{p_booth:booth});return !error&&data===true}catch(e){return false}},
     async loggedIn(){return !!(await emailUser())}
   };
-  const start=()=>{watch();setTimeout(load,1500)};
+  const start=()=>{watch();setTimeout(load,1500);
+    setInterval(()=>{if(ready&&document.visibilityState==='visible'&&gifts.some(g=>g.approved===false))load()},60000)};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&ready)load()});
 })();

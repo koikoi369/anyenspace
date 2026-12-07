@@ -105,7 +105,7 @@ ul.soon{margin:10px 0 0;padding-left:20px;color:var(--mut);font-size:14px}
 
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
-<script src="js/qua-quan-ly.js?v=2f5d3f18"></script>
+<script src="js/qua-quan-ly.js?v=cddd6f85"></script>
 <script>
 (function(){
 'use strict';
@@ -211,7 +211,9 @@ async function load(){
    var ws;try{ws=await rpc('anyen_admin_list_wishes',{p_filter:'all'})}catch(e){return emptyMsg('Chưa đọc được ước nguyện. Hãy chạy supabase_gifts.sql trong Supabase SQL Editor.')}
    if(!ws.length)return emptyMsg('Chưa có ước nguyện nào.');
    var WS={pending:'Chờ tặng quà',approved:'Đã tặng quà',declined:'Không tặng'};
-   L.appendChild(el('p','note',ws.length+' ước nguyện. Mỗi tài khoản giữ một ước nguyện mới nhất.'));
+   /* quà đã trao chờ duyệt ngay đầu tab: Trao quà → quà vào Túi An Yên chờ duyệt → Duyệt → sang Thông báo ở trang Tài khoản */
+   if(window.anyenGiftUI&&window.anyenGiftUI.approvals){var apv=el('div');L.appendChild(apv);window.anyenGiftUI.approvals(apv,client,load)}
+   L.appendChild(el('p','note',ws.length+' ước nguyện. Mỗi tài khoản giữ một ước nguyện mới nhất. Bấm 🎁 Trao quà để chọn quà trong Kho quà Làng Yên; quà vào Túi An Yên của người đó, rồi bấm Duyệt ở khung Quà chờ duyệt để quà sang Thông báo nhận quà.'));
    ws.forEach(function(w){var d=el('div','row');d.appendChild(el('h3','',w.wish));d.appendChild(el('div','em',(w.display_name||'(chưa đặt tên)')+' · '+(w.email||'')));
     var b=el('div');b.appendChild(el('span','bd'+(w.status==='approved'?' g':w.status==='declined'?' r':''),WS[w.status]||w.status));if(w.holding)b.appendChild(el('span','bd g',w.holding.gift+' · '+w.holding.giver));d.appendChild(b);
     d.appendChild(el('div','em','Cập nhật: '+fmt(w.updated_at)));

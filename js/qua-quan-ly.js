@@ -93,7 +93,7 @@
     const msg=el('input');msg.maxLength=300;msg.placeholder=opt.admin?'Lời nhắn của Ông già Noel (tuỳ chọn)':'Lời cảm ơn (tuỳ chọn)';
     const m=el('p','qg-msg');const a=el('div','qg-acts');
     a.append(b('Trao quà','p',async function(){this.disabled=true;m.textContent='';
-      try{await call(c,'anyen_award_gift',{p_user:userId,p_stock:sel.value,p_message:msg.value.trim()||null});m.textContent='Đã trao quà. Quà nằm trong Túi An Yên của người nhận, chờ duyệt ở khung Quà chờ duyệt'+(opt.admin?' trong tab Kho quà.':' bên trên.');if(opt.onDone)setTimeout(opt.onDone,1200)}
+      try{await call(c,'anyen_award_gift',{p_user:userId,p_stock:sel.value,p_message:msg.value.trim()||null});m.textContent='Đã trao quà. Quà nằm trong Túi An Yên của người nhận. Bấm Duyệt ở khung Quà chờ duyệt để quà sang Thông báo nhận quà.';if(opt.onDone)setTimeout(opt.onDone,1200)}
       catch(e){this.disabled=false;m.textContent=errText(e)}}),b('Đóng','',()=>{host.replaceChildren()}));
     host.append(field('Món quà',sel),field('Lời nhắn',msg),a,m);
   }
