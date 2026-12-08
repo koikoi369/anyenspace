@@ -214,7 +214,7 @@ ul.soon{margin:10px 0 0;padding-left:20px;color:var(--mut);font-size:14px}
 
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
-<script src="js/qua-quan-ly.js?v=cddd6f85"></script>
+<script src="js/qua-quan-ly.js?v=a365f44b"></script>
 <script>
 (function(){
 'use strict';
@@ -435,14 +435,14 @@ async function loadNoti(){
    d.appendChild(nEl('span','lbl','CÁCH NHẬN QUÀ'));
    d.appendChild(nEl('p',null,g.redeem||((santa?'Làng Yên':g.giver)+' chưa ghi cách nhận quà. Thông tin sẽ hiện ở đây khi có.')));
   }else if(g.approved===false){
-   d.appendChild(nEl('p',null,'Món quà đang nằm trong Túi An Yên, chờ '+(g.giver==='Ông già Noel'?'Làng Yên':g.giver)+' duyệt. Duyệt xong, mã và cách nhận quà sẽ hiện ngay tại đây.'));
+   d.appendChild(nEl('p',null,g.reveal_on?'Món quà đã được duyệt, đang gói kín trong Túi An Yên. Ngày '+String(g.reveal_on).split('-').reverse().join('/')+' quà sẽ mở, mã và cách nhận quà hiện ngay tại đây.':'Món quà đang nằm trong Túi An Yên, chờ '+(g.giver==='Ông già Noel'?'Làng Yên':g.giver)+' duyệt. Duyệt xong, mã và cách nhận quà sẽ hiện ngay tại đây.'));
   }else{
    d.appendChild(nEl('p',null,'Món quà đang chờ trong Túi An Yên. Bấm nhận để xem mã và cách nhận quà. Nhận quà là chốt quà này; nếu chưa muốn nhận, bạn có thể trả lại trong Túi An Yên ở trang chính.'));
    var ob=nEl('button','btn','🎁 Nhận quà'),armed=false;ob.type='button';
    ob.onclick=async function(){
     if(!armed){armed=true;ob.textContent='Chạm lần nữa để nhận và chốt quà';return}
     busy(ob,true,'Đang nhận quà…');
-    try{var x=await client.rpc('anyen_open_gift',{p_id:g.id});if(x.error)throw x.error;await loadNoti();msg('#nMsg','ok',x.data&&x.data.approved===false?'🎁 Bạn đã nhận quà. Khi '+(g.giver==='Ông già Noel'?'Làng Yên':g.giver)+' duyệt, mã và cách nhận quà sẽ hiện trong thông báo này.':'🎁 Bạn đã nhận quà. Mã và cách nhận quà nằm ngay trong thông báo này.')}
+    try{var x=await client.rpc('anyen_open_gift',{p_id:g.id});if(x.error)throw x.error;await loadNoti();msg('#nMsg','ok',x.data&&x.data.approved===false?x.data.reveal_on?'🎁 '+'Món quà đã được duyệt, đang gói kín trong Túi An Yên. Ngày '+String(x.data.reveal_on).split('-').reverse().join('/')+' quà sẽ mở, mã và cách nhận quà hiện ngay tại đây.':'🎁 Bạn đã nhận quà. Khi '+(g.giver==='Ông già Noel'?'Làng Yên':g.giver)+' duyệt, mã và cách nhận quà sẽ hiện trong thông báo này.':'🎁 Bạn đã nhận quà. Mã và cách nhận quà nằm ngay trong thông báo này.')}
     catch(err){busy(ob,false,'🎁 Nhận quà');armed=false;msg('#nMsg','err','Chưa nhận được quà, bạn thử lại sau nhé.')}
    };
    d.appendChild(ob);

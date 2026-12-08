@@ -105,7 +105,7 @@
     top.append(t);d.append(top);
     if(g.message)d.append(el('p','margin:8px 0 0;font-size:13px;font-style:italic;color:#ecdcbc','“'+g.message+'”'));
     if(g.description)d.append(el('p','margin:6px 0 0;font-size:13px;color:#e2cda0',g.description));
-    const note=el('p','margin:8px 0 0;font-size:12px;color:#d9c39a',(g.approved===false?'Quà đang chờ '+(g.giver==='Ông già Noel'?'Làng Yên':g.giver)+' duyệt. Duyệt xong, quà tự rời túi sang trang Tài khoản của bạn, mục Thông báo, kèm mã (nếu có) và cách nhận quà. ':'Nhận quà là chốt quà này: quà rời khỏi túi, mã (nếu có) và cách nhận quà hiện ở trang Tài khoản của bạn, mục Thông báo, và trong Nhật ký. ')+(g.giver===SANTA?'':g.giver+' chỉ thấy tên hiển thị của bạn. ')+'Nếu chưa muốn nhận, bạn có thể trả lại để nhận một món khác.');
+    const note=el('p','margin:8px 0 0;font-size:12px;color:#d9c39a',(g.approved===false?g.reveal_on?'Quà đã được duyệt, đang gói kín. Ngày '+String(g.reveal_on).split('-').reverse().join('/')+' quà sẽ mở, mã và cách nhận quà hiện ở trang Tài khoản, mục Thông báo. ':'Quà đang chờ '+(g.giver==='Ông già Noel'?'Làng Yên':g.giver)+' duyệt. Duyệt xong, quà tự rời túi sang trang Tài khoản của bạn, mục Thông báo, kèm mã (nếu có) và cách nhận quà. ':'Nhận quà là chốt quà này: quà rời khỏi túi, mã (nếu có) và cách nhận quà hiện ở trang Tài khoản của bạn, mục Thông báo, và trong Nhật ký. ')+(g.giver===SANTA?'':g.giver+' chỉ thấy tên hiển thị của bạn. ')+'Nếu chưa muốn nhận, bạn có thể trả lại để nhận một món khác.');
     const row=el('div','display:flex;gap:8px;flex-wrap:wrap;margin-top:10px');
     const open=el('button',btnMain,'🎁 Nhận quà');open.type='button';
     const back=el('button',btnCss,'Trả lại quà');back.type='button';
@@ -119,7 +119,7 @@
       const {data:og,error}=await client.rpc('anyen_open_gift',{p_id:g.id});
       if(error){busy=false;open.disabled=back.disabled=false;msg.textContent='Chưa mở được quà, bạn thử lại sau nhé.';return}
       busy=false;await load();
-      const t=og&&og.approved===false?'🎁 Bạn đã nhận quà. Khi '+(g.giver==='Ông già Noel'?'Làng Yên':g.giver)+' duyệt, mã và cách nhận quà sẽ hiện ở trang Tài khoản, mục Thông báo.':'🎁 Bạn đã nhận quà. Mã và cách nhận quà nằm ở trang Tài khoản, mục Thông báo, và trong Nhật ký, mục Quà đã nhận.';
+      const t=og&&og.approved===false?og.reveal_on?'🎁 '+'Quà đã được duyệt, đang gói kín. Ngày '+String(og.reveal_on).split('-').reverse().join('/')+' quà sẽ mở, mã và cách nhận quà hiện ở trang Tài khoản, mục Thông báo. ':'🎁 Bạn đã nhận quà. Khi '+(g.giver==='Ông già Noel'?'Làng Yên':g.giver)+' duyệt, mã và cách nhận quà sẽ hiện ở trang Tài khoản, mục Thông báo.':'🎁 Bạn đã nhận quà. Mã và cách nhận quà nằm ở trang Tài khoản, mục Thông báo, và trong Nhật ký, mục Quà đã nhận.';
       if(inScene)sceneDone(t,true);
       journalNote(t);
     };
@@ -157,7 +157,7 @@
       if(g.message)d.append(el('div','font-size:13px;font-style:italic;margin-top:4px','“'+g.message+'”'));
       if(g.code)d.append(el('div','margin-top:6px;font-family:Menlo,Consolas,monospace;font-size:15px;background:#00000033;border-radius:8px;padding:4px 8px;display:inline-block','Mã: '+g.code));
       if(g.redeem)d.append(el('div','font-size:13px;margin-top:6px;white-space:pre-line','Cách nhận quà: '+g.redeem));
-      if(!g.redeem)d.append(el('div','font-size:12px;margin-top:6px;color:#d9c39a',g.approved===false?(g.giver==='Ông già Noel'?'Làng Yên':g.giver)+' đang duyệt quà. Duyệt xong, mã và cách nhận quà sẽ hiện ở đây và ở trang Tài khoản.':'Cách nhận quà sẽ được cập nhật ở trang Tài khoản, mục Thông báo.'));
+      if(!g.redeem)d.append(el('div','font-size:12px;margin-top:6px;color:#d9c39a',g.approved===false?g.reveal_on?'Quà đã được duyệt, đang gói kín. Ngày '+String(g.reveal_on).split('-').reverse().join('/')+' quà sẽ mở, mã và cách nhận quà hiện ở trang Tài khoản, mục Thông báo. ':(g.giver==='Ông già Noel'?'Làng Yên':g.giver)+' đang duyệt quà. Duyệt xong, mã và cách nhận quà sẽ hiện ở đây và ở trang Tài khoản.':'Cách nhận quà sẽ được cập nhật ở trang Tài khoản, mục Thông báo.'));
       wrap.append(d);
     });
     wrap.append(m);
