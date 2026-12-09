@@ -13,6 +13,12 @@
   const MAX_LEN=300,BEAT_MS=20000,QUIET_KEY='yen_chat_quiet';
   let client=null,uid=null,channel=null,venue=null,info=null,want=null,beat=null,gen=0,people={},unread=0,lastSend=0,name='Khách Làng Yên',meta={},joinT=0,lastResult=null;
   let quiet=false;try{quiet=localStorage.getItem(QUIET_KEY)==='1'}catch(e){}
+  /* Lọc từ ngữ thô tục, chặn và báo cáo người dùng (App Store guideline 1.2, 08/12/2026).
+     Chặn: lưu trên máy (yen_chat_block), không hiện tin của người đó nữa. Báo cáo: gửi về anyen_report (supabase_app_store.sql), admin xem. */
+  const BAD=/(^|[^a-zà-ỹđ])(địt|đụ|lồn|buồi|cặc|đéo|đĩ|vcl|vkl|clgt|dmm|đmm|fuck\w*|shit|bitch|cunt)(?=$|[^a-zà-ỹđ])/gi;
+  const clean=t=>String(t||'').replace(BAD,(m,a,w)=>a+'*'.repeat(w.length));
+  const BLOCK_KEY='yen_chat_block';let blocked={};try{blocked=JSON.parse(localStorage.getItem(BLOCK_KEY)||'{}')||{}}catch(e){}
+  const saveBlocked=()=>{try{localStorage.setItem(BLOCK_KEY,JSON.stringify(blocked))}catch(e){}};
   const NOTE={guest:'Bạn đang trải nghiệm riêng · đăng nhập thành viên để gặp mọi người và trò chuyện',session:'Đang có phiên trị liệu riêng ở đây · bạn trải nghiệm riêng, không làm phiền phiên',full:'Không gian đã đủ người · bạn đang trải nghiệm riêng'};
 
   // ---------- giao diện ----------
@@ -41,10 +47,19 @@
     pill.classList.toggle('show',on&&!shouldShow&&(n>=2||unread>0));
     pill.classList.toggle('new',unread>0);pill.textContent='💬'+(unread?' '+unread:'');
   }
-  function line(who,text,cls){const p=document.createElement('p');if(cls)p.className=cls;if(who){const i=document.createElement('i');i.textContent=who;p.append(i)}p.append(document.createTextNode(text));log.append(p);while(log.childElementCount>80)log.firstChild.remove();log.scrollTop=log.scrollHeight}
+  function line(who,text,cls,from){const p=document.createElement('p');if(cls)p.className=cls;if(from)p.dataset.from=from;if(who){const i=document.createElement('i');i.textContent=who;if(from){i.setAttribute('role','button');i.tabIndex=0;i.title='Chặn hoặc báo cáo';i.style.cursor='pointer';i.onclick=()=>menu(from,who,text)}p.append(i)}p.append(document.createTextNode(text));log.append(p);while(log.childElementCount>80)log.firstChild.remove();log.scrollTop=log.scrollHeight}
+  function menu(from,who,text){const old=log.querySelector('.yenChatMenu');if(old)old.remove();
+    const m=document.createElement('div');m.className='yenChatMenu';m.style.cssText='display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:6px;border:1px solid #c8a96a66;border-radius:10px;background:#123d35;font-size:12px';
+    const b=(t,f)=>{const x=document.createElement('button');x.type='button';x.textContent=t;x.style.cssText='border:1px solid #a18a5e;border-radius:999px;background:#19483b;color:#f5e6c9;padding:3px 9px;cursor:pointer;font-size:12px';x.onclick=f;return x};
+    const s=document.createElement('span');s.textContent=who+':';
+    m.append(s,b('Chặn',()=>{blocked[from]=who;saveBlocked();m.remove();[...log.querySelectorAll('p')].forEach(p=>{if(p.dataset.from===from)p.remove()});line('','Đã chặn '+who+'. Bạn sẽ không thấy tin nhắn của người này nữa.','sys')}),
+      b('Báo cáo',async()=>{m.remove();let ok=false;try{const c=await getClient();const r=c&&await c.rpc('anyen_report',{p_target:from,p_name:who,p_content:text,p_place:venue?.name||null,p_kind:'chat'});ok=!!(r&&!r.error&&r.data)}catch(e){}
+        line('',ok?'Cảm ơn bạn. Làng Yên đã nhận báo cáo và sẽ xem xét trong 24 giờ.':'Chưa gửi được báo cáo, bạn thử lại sau nhé.','sys')}),
+      b('Đóng',()=>m.remove()));
+    log.append(m);log.scrollTop=log.scrollHeight}
   box.querySelector('[data-c=hide]').onclick=()=>{quiet=true;try{localStorage.setItem(QUIET_KEY,'1')}catch(e){}unread=0;render()};
   pill.onclick=()=>{quiet=false;try{localStorage.setItem(QUIET_KEY,'0')}catch(e){}unread=0;render();setTimeout(()=>input.focus(),50)};
-  box.querySelector('form').onsubmit=e=>{e.preventDefault();const text=input.value.trim().slice(0,MAX_LEN);if(!text||!channel)return;
+  box.querySelector('form').onsubmit=e=>{e.preventDefault();const text=clean(input.value.trim().slice(0,MAX_LEN));if(!text||!channel)return;
     const now=Date.now();if(now-lastSend<1200){say('Gửi chậm lại một chút nhé',2000);return}lastSend=now;
     const msg={id:(crypto.randomUUID?crypto.randomUUID():String(now)+Math.random()),from:uid,name,text,t:now};
     channel.send({type:'broadcast',event:'chat',payload:msg});line(name,text,'me');input.value='';render()};
@@ -71,8 +86,8 @@
       for(const k of Object.keys(people))if(!next[k]&&k!==uid)line('',(people[k].name||'Một người bạn')+' đã rời đi','sys');
       people=next;render();emitPeople()});
     ch.on('broadcast',{event:'room'},({payload:m})=>{if(ch!==channel||!m||m.from===uid||typeof m.k!=='string')return;emit('anyen-space-room',Object.assign({},m,{fromHealer:!!(info&&info.therapist&&m.from===info.therapist)}))});
-    ch.on('broadcast',{event:'chat'},({payload:m})=>{if(ch!==channel||!m||m.from===uid)return;const text=String(m.text||'').slice(0,MAX_LEN);if(!text)return;
-      line(String(m.name||'Khách').replace(/[<>]/g,'').slice(0,24),text);if(quiet)unread++;render()});
+    ch.on('broadcast',{event:'chat'},({payload:m})=>{if(ch!==channel||!m||m.from===uid||blocked[m.from])return;const text=clean(String(m.text||'').slice(0,MAX_LEN));if(!text)return;
+      line(clean(String(m.name||'Khách').replace(/[<>]/g,'').slice(0,24)),text,'',String(m.from||''));if(quiet)unread++;render()});
     joinT=Date.now();ch.subscribe(async s=>{if(ch!==channel)return;if(s==='SUBSCRIBED'){try{await ch.track(Object.assign({},meta,{name,t:joinT}))}catch(e){}
         say('Đã vào '+venue.name+' · '+d.count+'/'+d.capacity+' người'+(d.session?' · phiên trị liệu đang diễn ra':''),3500);lastResult=Object.assign({ok:true,count:d.count,capacity:d.capacity},info);emit('anyen-space-result',lastResult)}
       else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT'){/* hết chỗ hoặc mất quyền: thử lại một lần */if(g===gen)setTimeout(()=>{if(g===gen&&want===id)enter(id)},4000)}});

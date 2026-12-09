@@ -1,0 +1,13 @@
+{
+  "appId": "space.anyen.langyen",
+  "appName": "Làng Yên",
+  "webDir": "www",
+  "backgroundColor": "#012f2e",
+  "ios": {
+    "contentInset": "never",
+    "scrollEnabled": false,
+    "allowsLinkPreview": false,
+    "preferredContentMode": "mobile",
+    "limitsNavigationsToAppBoundDomains": false
+  }
+}

@@ -21,7 +21,7 @@ def _rw(name, s):
 nen_3d.run(_rw)
 for f in ["admin.html", "account.html"]: sub(f, "js/qua-quan-ly.js")
 sub("index.html", "activity-lock.js")
-for p in ["js/min/world3d.js", "js/min/snow3d.js", "js/forest-sound.js", "js/yen-info.js", "js/tui-hinh.js", "js/qua-giang-sinh.js", "js/gian-2d.js", "js/gian-tro-choi.js", "js/lite-2d.js", "space-chat.js", "lich-nhac.js", "css/langyen.css"]: sub("index.html", p)
+for p in ["js/min/world3d.js", "js/min/snow3d.js", "js/forest-sound.js", "js/yen-info.js", "js/tui-hinh.js", "js/qua-giang-sinh.js", "js/gian-2d.js", "js/gian-tro-choi.js", "js/lite-2d.js", "js/i18n.js", "space-chat.js", "lich-nhac.js", "css/langyen.css"]: sub("index.html", p)
 
 # Mã bản dựng chung: băm index.html (bỏ chính dòng mã) rồi ghi vào index.html và version.json
 fp = os.path.join(ROOT, "index.html"); s = open(fp, encoding="utf-8").read()

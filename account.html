@@ -199,6 +199,14 @@ ul.soon{margin:10px 0 0;padding-left:20px;color:var(--mut);font-size:14px}
 <a class="btn" id="adminLink" href="admin.html" hidden>Trang quản trị</a>
 <a class="btn ghost" href="index.html">🏠 Trang chính</a>
 <button class="btn ghost" id="logout" type="button">Đăng xuất</button>
+<details class="card" id="xoaTk" style="margin-top:14px">
+<summary style="cursor:pointer;font-weight:600">Xoá tài khoản</summary>
+<p class="sub" style="margin:10px 0">Xoá vĩnh viễn tài khoản cùng hồ sơ, nhật ký, túi quà và lịch hẹn của bạn. Không khôi phục được. Gõ <b>XOÁ</b> để xác nhận.</p>
+<label class="f">Xác nhận<input type="text" id="xoaGo" autocomplete="off" placeholder="XOÁ"></label>
+<div class="msg" id="xoaMsg" role="alert"></div>
+<button class="btn ghost" type="button" id="xoaBtn" style="border-color:#c0645a;color:#f1b3a9">Xoá tài khoản vĩnh viễn</button>
+</details>
+<p class="sub" style="text-align:center;margin-top:10px"><a href="privacy.html" style="color:inherit">Chính sách quyền riêng tư</a></p>
 </div>
 
 <div class="view" id="v-guestin">
@@ -402,6 +410,10 @@ $('#pSponsor').addEventListener('submit',async function(e){e.preventDefault();
   try{localStorage.removeItem(SP_KEY)}catch(_){}await loadSponsor();msg('#spMsg','ok',was&&was!=='rejected'?'Đã lưu.':'Đã gửi đăng ký. Làng Yên sẽ liên hệ với bạn qua email.')}
  catch(err){msg('#spMsg','err',/check constraint|anyen_sponsors_web/.test(err.message||'')?'Trang web chưa hợp lệ.':vi(err))}finally{busy($('#spBtn'),false)}
 });
+$('#xoaBtn').onclick=async function(){var v=($('#xoaGo').value||'').trim().toUpperCase();if(v!=='XOÁ'&&v!=='XOA'){msg('#xoaMsg','err','Gõ XOÁ để xác nhận.');return}
+ busy($('#xoaBtn'),true);try{var r=await client.rpc('anyen_delete_my_account');if(r.error)throw r.error;try{await client.auth.signOut()}catch(_){}
+  try{Object.keys(localStorage).forEach(function(k){if(/^(yen|anyen)/i.test(k))localStorage.removeItem(k)})}catch(_){}profile=null;msg('#xoaMsg','ok','Đã xoá tài khoản.');setTimeout(function(){location.replace('index.html')},1200)}
+ catch(err){msg('#xoaMsg','err',/does not exist|Could not find/i.test(err.message||'')?'Tính năng đang được cập nhật, bạn thử lại sau nhé.':vi(err))}finally{busy($('#xoaBtn'),false)}};
 $('#logout').onclick=async function(){try{await client.auth.signOut()}catch(_){}profile=null;show('auth');tab('login')};
 
 /* ---- Khởi động ---- */

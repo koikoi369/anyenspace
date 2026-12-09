@@ -7,18 +7,22 @@
   const bayHash=(a,b,c)=>{const v=Math.sin(a*12.9898+b*78.233+c*37.719)*43758.5453;return v-Math.floor(v)};
   const baySm=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)};
   // ---- Bầu trời buổi sáng và mặt biển ngọc (màu lấy từ khung giờ trong dữ liệu) ----
-  const bayU={time:{value:0},top:{value:new THREE.Color('#7fb6dc')},hor:{value:new THREE.Color('#dfeef2')},haze:{value:new THREE.Color('#cfe0e6')},sunCol:{value:new THREE.Color('#fff2dc')},sunDir:{value:new THREE.Vector3(.4,.55,-.7).normalize()},cover:{value:.42},deep:{value:new THREE.Color('#1f7f74')},shallow:{value:new THREE.Color('#47b39d')},fogD:{value:.00105},camL:{value:new THREE.Vector3()}};
+  const bayU={time:{value:0},top:{value:new THREE.Color('#7fb6dc')},hor:{value:new THREE.Color('#dfeef2')},haze:{value:new THREE.Color('#cfe0e6')},sunCol:{value:new THREE.Color('#fff2dc')},sunDir:{value:new THREE.Vector3(.4,.55,-.7).normalize()},cover:{value:.42},deep:{value:new THREE.Color('#1f7f74')},shallow:{value:new THREE.Color('#47b39d')},fogD:{value:.00105},camL:{value:new THREE.Vector3()},
+    /* 08/12 bầu trời theo chế độ: hoàng hôn (glow, glit), mưa nhẹ (rain), màu mây, sắc nước; phản chiếu đảo và du thuyền (chỉ khi Đồ họa đẹp) */
+    cloudCol:{value:new THREE.Color('#f7f9fc')},glow:{value:0},glit:{value:0},rain:{value:0},wTint:{value:new THREE.Color(1,1,1)},reflOn:{value:0},refl:{value:null},rMat:{value:new THREE.Matrix4()}};
   const baySky=new THREE.Mesh(new THREE.SphereGeometry(1500,32,16),new THREE.ShaderMaterial({uniforms:bayU,side:THREE.BackSide,depthWrite:false,fog:false,toneMapped:false,
     vertexShader:'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:`uniform vec3 top,hor,haze,sunCol,sunDir;uniform float time,cover;varying vec3 vD;
+    fragmentShader:`uniform vec3 top,hor,haze,sunCol,sunDir,cloudCol;uniform float time,cover,glow,rain;varying vec3 vD;
       float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
       float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
       float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*n2(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return v;}
       void main(){vec3 d=normalize(vD);float y=max(d.y,0.);vec3 c=mix(hor,top,pow(y,.55));
-        float s=max(dot(d,sunDir),0.);c+=sunCol*(pow(s,900.)*1.6+pow(s,14.)*.16);
-        if(d.y>0.){vec2 uv=d.xz/(d.y+.1)*.9+vec2(time*.003,time*.001);float n=fbm(uv*1.4);float cl=smoothstep(.62-cover*.3,.86,n)*smoothstep(.0,.16,d.y);
-          c=mix(c,vec3(.97,.98,1.)*mix(.9,1.03,fbm(uv*3.1))+sunCol*.03,cl*.88);}
-        c=mix(c,haze,exp(-y*11.)*.8);if(d.y<0.)c=haze;
+        float s=max(dot(d,sunDir),0.),az=max(dot(normalize(d.xz+1e-4),normalize(sunDir.xz+1e-4)),0.),cl=0.;c+=sunCol*pow(s,14.)*.16;
+        /* hoàng hôn: dải sáng cam hồng sát chân trời phía mặt trời, quầng quanh mặt trời */c+=sunCol*glow*(pow(az,3.)*exp(-y*5.)*.5+pow(s,6.)*.3);
+        if(d.y>0.){vec2 uv=d.xz/(d.y+.1)*.9+vec2(time*.003,time*.001);float n=fbm(uv*1.4);cl=smoothstep(.62-cover*.3,.86,n)*smoothstep(.0,.16,d.y);
+          c=mix(c,cloudCol*mix(.9,1.03,fbm(uv*3.1))+sunCol*(.03+glow*.55*pow(s,3.)),cl*.88);}
+        c=mix(c,haze,exp(-y*11.)*.8*(1.-.7*glow*pow(az,4.)));if(d.y<0.)c=haze;
+        c+=sunCol*pow(s,mix(900.,500.,glow))*(1.6+glow)*(1.-cl*.8)*(1.-rain*.95);
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
       }`}));
@@ -30,7 +34,7 @@
       void main(){vec4 w=modelMatrix*vec4(position.x,0.,-position.y,1.);vec3 p=vec3(w.x,0.,w.z-${BAY.z.toFixed(1)});
         p.y=sin(p.x*.08+p.z*.035+time*.62)*.12+sin(-p.x*.05+p.z*.1+time*.8)*.1+sin(p.x*.15-p.z*.12+time*1.1)*.04;
         vL=p;gl_Position=projectionMatrix*viewMatrix*vec4(w.x,p.y,w.z,1.);}`,
-    fragmentShader:`uniform float time,fogD;uniform vec3 top,hor,haze,sunCol,sunDir,deep,shallow,camL;varying vec3 vL;
+    fragmentShader:`uniform float time,fogD,glit,rain,reflOn;uniform vec3 top,hor,haze,sunCol,sunDir,deep,shallow,camL,wTint;uniform sampler2D refl;uniform mat4 rMat;varying vec3 vL;
       void W(inout vec2 g,vec2 p,vec2 k,float w,float a){g+=k*a*cos(dot(p,k)+time*w);}
       void main(){vec2 p=vL.xz,g=vec2(0.);
         W(g,p,vec2(.08,.035),.62,.12);W(g,p,vec2(-.05,.1),.8,.1);W(g,p,vec2(.15,-.12),1.1,.04);
@@ -39,14 +43,74 @@
         float fr=.03+.97*pow(1.-max(dot(n,v),0.),5.);
         vec3 r=reflect(-v,n);r.y=abs(r.y);
         vec3 sky=mix(hor,top,pow(clamp(r.y,0.,1.),.55));float s=max(dot(r,sunDir),0.);
-        vec3 body=mix(deep,shallow,clamp(.55+n.y*.25-(1.-n.y)*5.,0.,1.));
+        vec3 body=mix(deep,shallow,clamp(.55+n.y*.25-(1.-n.y)*5.,0.,1.))*wTint;
         vec3 c=mix(body,sky,clamp(fr,0.,.62));
-        c+=sunCol*(pow(s,320.)*1.2+pow(s,30.)*.08)*smoothstep(40.,120.,dist);/* không vẽ vệt nắng chói (chấm tròn trắng) trên mặt nước gần camera, nhất là lúc bơi sát mặt nước; xa vẫn lấp lánh nhẹ */
+        /* Đồ họa đẹp: bóng đảo đá và du thuyền in trên mặt nước, gợn theo sóng */if(reflOn>.5){vec4 tp=rMat*vec4(vL.x,0.,vL.z,1.);vec4 rf=texture2D(refl,tp.xy/tp.w+n.xz*vec2(.09,.05));c=mix(c,rf.rgb*mix(vec3(1.),wTint,.35)*.85,rf.a*clamp(.24+fr*.8,0.,.6)*(1.-smoothstep(500.,1300.,dist)));}
+        c+=sunCol*(pow(s,320.)*1.2+pow(s,30.)*.08)*smoothstep(40.,120.,dist);
+        /* hoàng hôn: con đường nắng lấp lánh trên mặt biển hướng về mặt trời */c+=sunCol*glit*(pow(s,40.)*2.2+pow(s,9.)*.2)*smoothstep(12.,60.,dist);
+        /* mưa nhẹ: vòng gợn nhỏ lan trên mặt nước quanh tàu */if(rain>.01&&dist<90.){vec2 q=p*.8,id=floor(q),f=fract(q)-.5;float h=fract(sin(dot(id,vec2(12.9898,78.233)))*43758.5453),ph=fract(time*.8+h);float rr=length(f-(vec2(h,fract(h*7.13))-.5)*.5);c+=vec3(.55,.6,.62)*smoothstep(.035,0.,abs(rr-ph*.32))*(1.-ph)*(1.-ph)*rain*.3*(1.-smoothstep(25.,90.,dist));}/* không vẽ vệt nắng chói (chấm tròn trắng) trên mặt nước gần camera, nhất là lúc bơi sát mặt nước; xa vẫn lấp lánh nhẹ */
         c=mix(c,haze,1.-exp(-fogD*fogD*dist*dist));
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
       }`}));
   baySea.frustumCulled=false;bayGroup.add(baySea);
+
+  // ---- 08/12 Bầu trời Vịnh Yên: ☀️ Ban ngày / 🌅 Hoàng hôn · Không mưa / 🌦 Mưa nhẹ (ghi nhớ trên máy: vinh-troi, vinh-mua; thử nhanh ?troi=hoanghon&mua=1).
+  // Chỉ đổi bầu trời, ánh sáng, màu nước và bóng; đảo đá, du thuyền, địa hình, bố cục giữ nguyên. Cùng một mã cho trang đầy đủ và trang lite.
+  // Đồ họa đẹp (chung lựa chọn với nút ✨ Đồ họa đẹp ở Xứ Yên, khoá xuyen-dohoa): thêm bóng đảo và du thuyền in trên mặt nước, mưa dày hơn. Đồ họa nhẹ: không vẽ phản chiếu.
+  const BAY_SKY={day:{top:'#72a8d4',hor:'#ebe7d8',haze:'#dbe0d9',sunCol:'#fff3df',elev:.55,az:2.4,cover:.42,cloud:'#fbf8f1',glow:0,glit:0,wTint:'#f4fbf8',hs:'#f0f2ea',hg:'#3d7869',hi:1.8,sl:'#fff0d9',si:2,fog:.00105,lite:'#4fa9a6',lt:'#c6dde8',lh:'#f0ebde'},
+    dusk:{top:'#7b92b0',hor:'#f1d7a2',haze:'#dbd2ba',sunCol:'#ffdc98',elev:.06,az:-.12,cover:.48,cloud:'#f2e1c0',glow:.7,glit:.8,wTint:'#d3d6c8',hs:'#f4e6c8',hg:'#3e5c5a',hi:1.5,sl:'#ffdea0',si:1.9,fog:.001,lite:'#78a8a2',lt:'#a3b4c8',lh:'#f2deb2'}};
+  /* 08/12 (người dùng dặn): hoàng hôn bớt cam hồng, ngả vàng ấm hơn: trời, nắng, mây, mặt nước */
+  const BAY_RAIN={top:'#95a3ac',hor:'#cfd3cf',haze:'#c3c9c5',cloud:'#d1d5d5',wTint:'#c2d0cb',lite:'#83a3a0',lt:'#a6b1b6',lh:'#d5d9d6'};
+  const baySkyQ=new URLSearchParams(location.search);
+  let baySkyMode=(()=>{const q=baySkyQ.get('troi');if(q)return /hoang|dusk/.test(q)?'dusk':'day';try{return localStorage.getItem('vinh-troi')==='dusk'?'dusk':'day'}catch(e){return 'day'}})();
+  let bayRainOn=(()=>{const q=baySkyQ.get('mua');if(q!=null)return !/^(0|khong)$/.test(q);try{return localStorage.getItem('vinh-mua')==='1'}catch(e){return false}})();
+  let bayHQ=(()=>{const q=baySkyQ.get('dohoa');if(q)return q!=='nhe';if(window.anyenLite||window.anyenIsSoftwareGL)return false;try{const v=localStorage.getItem('xuyen-dohoa');if(v)return v!=='nhe'}catch(e){}return !/(^|\.)anyen\.space$/.test(location.hostname)})();
+  const BSK_C=['top','hor','haze','sunCol','cloud','wTint','hs','hg','sl','lite','lt','lh'],BSK_N=['cover','glow','glit','hi','si','fog','rain'],bayTgt={},bayCur={},baySkyTmp=new THREE.Color(),bayBackTint=new THREE.Color(),bayHaze0=new THREE.Color('#cfe0e6');let baySkyAnim=0,bayLiteSea=null,bayLiteBg=null;
+  function baySkyTarget(){const M=BAY_SKY[baySkyMode],r=bayRainOn?(baySkyMode==='dusk'?.6:.72):0;
+    for(const k of BSK_C){(bayTgt[k]||(bayTgt[k]=new THREE.Color())).set(M[k]);if(r&&BAY_RAIN[k])bayTgt[k].lerp(baySkyTmp.set(BAY_RAIN[k]),r)}
+    if(r){bayTgt.sunCol.multiplyScalar(.55);bayTgt.sl.multiplyScalar(.8)}
+    Object.assign(bayTgt,{cover:r?.9:M.cover,glow:M.glow*(1-r*.6),glit:M.glit*(1-r*.85),hi:M.hi*(r?.85:1),si:M.si*(r?.45:1),fog:M.fog*(r?1.3:1),rain:r?1:0});
+    const e=M.elev,a=M.az,le=Math.max(e,.24);bayTgt.dir=new THREE.Vector3(Math.sin(a)*Math.cos(e),Math.sin(e),Math.cos(a)*Math.cos(e)).normalize();bayTgt.ldir=new THREE.Vector3(Math.sin(a)*Math.cos(le),Math.sin(le),Math.cos(a)*Math.cos(le)).normalize()}
+  function baySkyApply(k){const C=bayCur,U=bayU;
+    for(const n of BSK_C)(C[n]||(C[n]=bayTgt[n].clone())).lerp(bayTgt[n],k);for(const n of BSK_N)C[n]=C[n]==null?bayTgt[n]:C[n]+(bayTgt[n]-C[n])*k;
+    for(const n of ['dir','ldir'])(C[n]||(C[n]=bayTgt[n].clone())).lerp(bayTgt[n],k).normalize();
+    U.top.value.copy(C.top);U.hor.value.copy(C.hor);U.haze.value.copy(C.haze);U.sunCol.value.copy(C.sunCol);U.cloudCol.value.copy(C.cloud);U.wTint.value.copy(C.wTint);
+    U.cover.value=C.cover;U.glow.value=C.glow;U.glit.value=C.glit;U.rain.value=C.rain;U.fogD.value=C.fog;U.sunDir.value.copy(C.dir);
+    bayRainMesh.visible=C.rain>.01&&!!bayMode;bayRainMesh.geometry.setDrawRange(0,(bayHQ?1400:window.anyenLite?300:600)*2);
+    if(bayBackdrop)bayBackdrop.material.color.setRGB(Math.min(.95,C.haze.r/bayHaze0.r*.92),Math.min(.95,C.haze.g/bayHaze0.g*.92),Math.min(.95,C.haze.b/bayHaze0.b*.92));/* 08/12: dãy núi xa không sáng hơn bản gốc, để không bị trắng bệch */
+    if(!bayMode)return;/* ánh sáng chung của cảnh chỉ đổi khi đang ở vịnh (rời vịnh thì world3d trả lại ánh sáng rừng) */
+    hemiLight.color.copy(C.hs);hemiLight.groundColor.copy(C.hg);hemiLight.intensity=C.hi;sun.color.copy(C.sl);sun.intensity=C.si;sun.position.copy(C.ldir).multiplyScalar(120);
+    if(scene.fog&&scene.fog.isFogExp2){scene.fog.color.copy(C.haze);scene.fog.density=C.fog}
+    if(window.anyenLite){if(bayLiteSea)bayLiteSea.material.color.copy(C.lite);if(bayLiteBg){const x=bayLiteBg.cv.getContext('2d'),gr=x.createLinearGradient(0,0,0,256);gr.addColorStop(0,'#'+C.lt.getHexString());gr.addColorStop(.75,'#'+C.lh.getHexString());gr.addColorStop(1,'#'+C.lh.getHexString());x.fillStyle=gr;x.fillRect(0,0,4,256);bayLiteBg.tx.needsUpdate=true}}
+    else{if(!(scene.background&&scene.background.isColor))scene.background=new THREE.Color();scene.background.copy(C.hor)}}
+  function baySkyTick(dt){if(baySkyAnim<=0)return;baySkyAnim-=dt;baySkyApply(baySkyAnim<=0?1:Math.min(1,dt*2.2))}
+  function setBaySky(mode,rain,quiet){if(mode)baySkyMode=mode;if(rain!=null)bayRainOn=rain;try{localStorage.setItem('vinh-troi',baySkyMode);localStorage.setItem('vinh-mua',bayRainOn?'1':'0')}catch(e){}baySkyTarget();baySkyAnim=2.5;baySkySync();bayRainAmb();
+    if(!quiet)bayCaption((baySkyMode==='dusk'?'🌅 Hoàng hôn':'☀️ Ban ngày')+(bayRainOn?' · 🌦 Mưa nhẹ':' · Không mưa'),2500)}
+  function setBayHQ(on){bayHQ=on;rkSync();try{localStorage.setItem('xuyen-dohoa',on?'dep':'nhe')}catch(e){}baySkyApply(0);baySkySync();bayCaption(on?'✨ Đồ họa đẹp: bóng đảo và du thuyền in trên mặt nước':'Đồ họa nhẹ: chạy nhẹ hơn',3000)}
+  window.__bayApplySky=()=>{baySkyTarget();baySkyApply(1);baySkySync()};
+  // mưa nhẹ: các vệt mưa mảnh quanh camera, rơi bằng shader (không tốn CPU), giọt cố định theo vị trí thật nên đi tới không bị kéo theo
+  const bayRainMesh=(()=>{const N=1400,P=new Float32Array(N*6),S=new Float32Array(N*6);for(let i=0;i<N;i++){const a=Math.random(),b=Math.random(),c=Math.random(),d=Math.random();for(let j=0;j<2;j++){const o=i*6+j*3;S[o]=a;S[o+1]=b;S[o+2]=c;P[o]=d;P[o+1]=j}}
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('aS',new THREE.BufferAttribute(S,3));
+    const m=new THREE.ShaderMaterial({uniforms:{time:bayU.time,camL:bayU.camL,rain:bayU.rain},transparent:true,depthWrite:false,fog:false,toneMapped:false,
+      vertexShader:`uniform float time;uniform vec3 camL;attribute vec3 aS;varying float vA;void main(){float B=44.;vec3 p;p.x=camL.x+mod(aS.x*B-camL.x,B)-B*.5;p.z=camL.z+mod(aS.y*B-camL.z,B)-B*.5;
+        p.y=camL.y+16.-mod(time*(12.+aS.z*4.)+aS.z*40.,34.);p+=position.y*vec3(.1,.6+position.x*.5,.04);vA=position.y;gl_Position=projectionMatrix*viewMatrix*vec4(p+vec3(${BAY.x.toFixed(1)},0.,${BAY.z.toFixed(1)}),1.);}`,
+      fragmentShader:'uniform float rain;varying float vA;void main(){gl_FragColor=vec4(.88,.91,.95,(.1+.32*vA)*rain);}'});
+    const L=new THREE.LineSegments(g,m);L.frustumCulled=false;L.visible=false;L.renderOrder=5;bayGroup.add(L);return L})();
+  // phản chiếu: vẽ lại cảnh từ camera đối xứng qua mặt nước vào một khung nhỏ (1/3 đến 1/2 độ phân giải), mặt nước lấy màu từ khung này theo gợn sóng
+  let bayRT=null,bayRF=0;const bayRCam=new THREE.PerspectiveCamera(),bayRClip=[new THREE.Plane(new THREE.Vector3(0,1,0),-.3)],bayRV=new THREE.Vector3(),bayRV2=new THREE.Vector2(),bayRLook=new THREE.Vector3(),bayRCol=new THREE.Color(),
+    bayRBias=new THREE.Matrix4().set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1),bayROff=new THREE.Matrix4().makeTranslation(BAY.x,0,BAY.z),bayRCoarse=!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches);
+  function bayReflect(){const on=bayHQ&&!window.anyenLite&&baySea.visible&&bayGroup.visible&&camera.position.y>.5;bayU.reflOn.value=on?1:0;if(!on)return;
+    if(bayRCoarse&&(bayRF++&1))return;/* điện thoại: vẽ phản chiếu cách một khung hình */
+    renderer.getDrawingBufferSize(bayRV2);const f=bayRCoarse?.33:.45,w=Math.max(96,Math.round(bayRV2.x*f)),h=Math.max(96,Math.round(bayRV2.y*f));
+    if(!bayRT){bayRT=new THREE.WebGLRenderTarget(w,h,{depthBuffer:true});bayU.refl.value=bayRT.texture}else if(bayRT.width!==w||bayRT.height!==h)bayRT.setSize(w,h);
+    camera.updateMatrixWorld();const p=camera.position;bayRCam.position.set(p.x,-p.y,p.z);camera.getWorldDirection(bayRV);bayRLook.copy(p).add(bayRV);bayRLook.y=-bayRLook.y;
+    bayRCam.up.set(0,1,0).applyQuaternion(camera.quaternion);bayRCam.up.y=-bayRCam.up.y;bayRCam.lookAt(bayRLook);bayRCam.updateMatrixWorld();bayRCam.matrixWorldInverse.copy(bayRCam.matrixWorld).invert();
+    bayRCam.projectionMatrix.copy(camera.projectionMatrix);bayRCam.projectionMatrixInverse.copy(camera.projectionMatrixInverse);bayRCam.layers.mask=camera.layers.mask;
+    bayU.rMat.value.copy(bayRBias).multiply(bayRCam.projectionMatrix).multiply(bayRCam.matrixWorldInverse).multiply(bayROff);
+    const bg=scene.background,sv=baySky.visible,rv=bayRainMesh.visible,ac=renderer.getClearAlpha(),cp=renderer.clippingPlanes;renderer.getClearColor(bayRCol);
+    scene.background=null;baySky.visible=false;baySea.visible=false;bayRainMesh.visible=false;renderer.clippingPlanes=bayRClip;renderer.setRenderTarget(bayRT);renderer.setClearColor(0x000000,0);renderer.clear();
+    try{renderer.render(scene,bayRCam)}finally{renderer.setRenderTarget(null);renderer.clippingPlanes=cp;renderer.setClearColor(bayRCol,ac);scene.background=bg;baySky.visible=sv;baySea.visible=true;bayRainMesh.visible=rv}}
   // ---- Đảo đá vôi: mỗi đảo dựng từ một hình trụ biến dạng (ngấn sóng ở chân, vách đứng, đỉnh tròn phủ cây) ----
   // ---- Chất liệu đá vôi và tán cây: vẽ bằng code (lặp liền mạch), kèm bản đồ lồi lõm để vách đá bắt sáng ----
   const bayTex=(()=>{
@@ -76,18 +140,24 @@
     const mk=(cv,srgb)=>{const t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;if(srgb)t.colorSpace=THREE.SRGBColorSpace;return t};
     return{rock:mk(rock,true),leaf:mk(leaf,true),normal:mk(nc,false)};
   })();
-  const mkKT=(sa,st)=>{const g=new THREE.CylinderGeometry(1,1,1,sa,st,false),p=g.attributes.position,uv=g.attributes.uv,n=p.count,a=new Float32Array(n),t=new Float32Array(n),ring=new Float32Array(n),u=new Float32Array(n);for(let i=0;i<n;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i);a[i]=Math.atan2(z,x);t[i]=y+.5;ring[i]=Math.hypot(x,z)>.01?1:0;u[i]=uv.getX(i)}const idx=Array.from(g.index.array);g.dispose();return{idx,a,t,ring,u,n}},KT0=mkKT(22,16),KT=KT0,KTH=mkKT(60,44)/* lưới dày cho danh thắng cần vân đá mịn (Hang Luồn) */;
+  const mkKT=(sa,st)=>{const g=new THREE.CylinderGeometry(1,1,1,sa,st,false),p=g.attributes.position,uv=g.attributes.uv,n=p.count,a=new Float32Array(n),t=new Float32Array(n),ring=new Float32Array(n),u=new Float32Array(n);for(let i=0;i<n;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i);a[i]=Math.atan2(z,x);t[i]=y+.5;ring[i]=Math.hypot(x,z)>.01?1:0;u[i]=uv.getX(i)}const idx=Array.from(g.index.array);g.dispose();return{idx,a,t,ring,u,n}},KT0=mkKT(22,16),KT=KT0,KTH=mkKT(60,44)/* lưới dày cho danh thắng cần vân đá mịn (Hang Luồn) */,KTM=mkKT(32,24)/* 09/12 đồ họa đẹp: lưới dày hơn để khối đá lồi lõm tự nhiên */;
   // ---- Nhìn xuyên vật cản: mảnh nằm giữa camera và người/tàu, trong ống bán kính R quanh đường nhìn, bị đục lưới thưa (mờ đi) ----
   SEE={cam:{value:new THREE.Vector3()},tgt:{value:new THREE.Vector3()},rad:{value:0},on:{value:0},onShip:{value:0}};
   function addSeeThrough(m,ship){const prev=m.onBeforeCompile;m.onBeforeCompile=(sh,r)=>{if(prev)prev(sh,r);sh.uniforms.seeCam=SEE.cam;sh.uniforms.seeTgt=SEE.tgt;sh.uniforms.seeRad=SEE.rad;sh.uniforms.seeOn=ship?SEE.onShip:SEE.on;
       sh.vertexShader='varying vec3 vSeeW;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvSeeW=(modelMatrix*vec4(transformed,1.)).xyz;');
       sh.fragmentShader='uniform vec3 seeCam,seeTgt;uniform float seeRad,seeOn;varying vec3 vSeeW;\n'+sh.fragmentShader.replace('void main() {','void main() {\n if(seeOn>.5){vec3 ab=seeTgt-seeCam;float t=dot(vSeeW-seeCam,ab)/max(dot(ab,ab),1e-4);if(t>.0&&t<.88){float d=length(vSeeW-(seeCam+ab*t)),R=seeRad*(1.-.55*t);if(d<R){float k=fract(sin(dot(floor(gl_FragCoord.xy),vec2(12.9898,78.233)))*43758.5453);if(k<.9*(1.-smoothstep(R*.6,R,d)))discard;}}}');};
     m.customProgramCacheKey=()=>'see'+(m.uuid);m.needsUpdate=true;return m}
+  const RK_HQ={value:bayHQ?1:0},RK_BUMP={value:1.5},RK_FAR={value:(window.matchMedia&&matchMedia('(pointer:coarse)').matches)?.6:1}/* điện thoại: vân chi tiết chỉ vẽ ở gần cho nhẹ */,RK_OFF={value:new THREE.Vector3(BAY.x,0,BAY.z)};/* 09/12 đồ họa đẹp: vân đá, mảng màu, lồi lõm chi tiết vẽ trong shader (bật tắt theo nút ✨) */
+  const RK_GL='uniform float rkHQ,rkBump,rkFar;uniform vec3 rkOff;float rkH2(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}float rkV(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec3 a=mod(i,289.),b=mod(i+1.,289.);return mix(mix(mix(rkH2(a),rkH2(vec3(b.x,a.y,a.z)),f.x),mix(rkH2(vec3(a.x,b.y,a.z)),rkH2(vec3(b.x,b.y,a.z)),f.x),f.y),mix(mix(rkH2(vec3(a.x,a.y,b.z)),rkH2(vec3(b.x,a.y,b.z)),f.x),mix(rkH2(vec3(a.x,b.y,b.z)),rkH2(b),f.x),f.y),f.z);}',RK_COL='\nif(rkHQ>.5){vec3 p=vRW-rkOff;float dist=length(vViewPosition);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.3,.55,.15)))*vec3(.97,.99,1.),.22);\n float big=rkV(p*vec3(.016,.022,.016)),mid=rkV(p*vec3(.06,.045,.06)+7.3);\n vec3 tint=mix(vec3(.9,.94,.97),vec3(1.05,1.02,.95),smoothstep(.32,.7,big));\n tint=mix(tint,vec3(.78,.79,.79),smoothstep(.58,.84,mid)*.55);tint*=mix(vec3(1.),vec3(1.04,.97,.88),smoothstep(.62,.9,big*.6+(1.-mid)*.4)*.5);diffuseColor.rgb*=tint;\n float st=rkV(vec3(p.x*.2,p.y*.014,p.z*.2)+vec3(0.,mid*1.6,0.));diffuseColor.rgb*=1.-smoothstep(.56,.82,st)*.26*smoothstep(3.,12.,p.y);\n float fd=1.-smoothstep(90.*rkFar,220.*rkFar,dist);if(fd>0.){\n  float cr=abs(rkV(p*vec3(.12,.025,.12)+mid*.8+5.)-.5);diffuseColor.rgb*=1.-(1.-smoothstep(0.,.02,cr))*.3*fd*smoothstep(.35,.6,st);\n  float gr=rkV(p*1.25);diffuseColor.rgb*=1.+(gr-.5)*.13*fd;diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.12+.03,smoothstep(.62,.8,mid*.6+gr*.4)*.35*fd);}\n}\n',RK_BUMP_GL='#include <normal_fragment_maps>\nif(rkHQ>.5){vec3 p=vRW-rkOff;float fb=(1.-smoothstep(40.*rkFar,260.*rkFar,length(vViewPosition)))*rkBump;\n float b1=rkV(p*vec3(.08,.055,.08));float H=(b1*1.1+rkV(p*vec3(.28,.2,.28)+3.)*.4+sin(p.y*.9+b1*9.)*.07*(.4+b1))*fb;\n vec3 sp=-vViewPosition,sx=dFdx(sp),sy=dFdy(sp),R1=cross(sy,normal),R2=cross(normal,sx);float det=dot(sx,R1)*faceDirection;vec2 dH=vec2(dFdx(H),dFdy(H));\n normal=normalize(abs(det)*normal-sign(det)*(dH.x*R1+dH.y*R2));}';
   const bayRockMat=new THREE.MeshStandardMaterial({color:'#ffffff',roughness:.95,vertexColors:true,map:bayTex.rock,normalMap:bayTex.normal,normalScale:new THREE.Vector2(1.3,1.3)});
-  bayRockMat.onBeforeCompile=sh=>{sh.uniforms.leafMap={value:bayTex.leaf};
-    sh.vertexShader='attribute float aGreen;varying float vGreen;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvGreen=aGreen;');
-    sh.fragmentShader='uniform sampler2D leafMap;varying float vGreen;\n'+sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n{vec3 lf=texture2D(leafMap,vMapUv*1.7).rgb;lf=clamp((lf-.3)*1.28+.32,0.,1.);float pch=(texture2D(leafMap,vMapUv*.23+.37).g-.2)*1.5;float g=smoothstep(.33,.62,vGreen+(lf.g-.2)*.8+pch*smoothstep(.0,.25,vGreen+.12));diffuseColor.rgb=mix(diffuseColor.rgb,lf*vec3(1.15,1.12,1.),g);}');};
+  bayRockMat.onBeforeCompile=sh=>{sh.uniforms.leafMap={value:bayTex.leaf};sh.uniforms.rkHQ=RK_HQ;sh.uniforms.rkBump=RK_BUMP;sh.uniforms.rkOff=RK_OFF;sh.uniforms.rkFar=RK_FAR;
+    sh.vertexShader='attribute float aGreen;varying float vGreen;varying vec3 vRW;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvGreen=aGreen;vRW=(modelMatrix*vec4(transformed,1.)).xyz;');
+    /* 08/12 đá nhiều mảng màu tự nhiên hơn (ảnh mẫu): mảng ngà ấm, xám lạnh, xám sẫm loang lớn; rêu xanh ô liu quanh mép mảng cây; không đổi hình khối */
+    sh.fragmentShader=RK_GL+'uniform sampler2D leafMap;varying float vGreen;varying vec3 vRW;float rkH(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}float rkN(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(rkH(i),rkH(i+vec3(1,0,0)),f.x),mix(rkH(i+vec3(0,1,0)),rkH(i+vec3(1,1,0)),f.x),f.y),mix(mix(rkH(i+vec3(0,0,1)),rkH(i+vec3(1,0,1)),f.x),mix(rkH(i+vec3(0,1,1)),rkH(i+vec3(1,1,1)),f.x),f.y),f.z);}\n'+sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n{vec3 q=vRW*vec3(.035,.05,.035);float a=rkN(q)*.65+rkN(q*2.7+4.1)*.35,b=rkN(q*1.9+9.3),m=rkN(vRW*.11+2.7);diffuseColor.rgb*=mix(vec3(.8,.85,.87),vec3(1.1,1.,.84),smoothstep(.3,.72,a));diffuseColor.rgb*=1.-smoothstep(.56,.82,b)*.3;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.3,.38,.2),smoothstep(.5,.78,m)*smoothstep(-.05,.3,vGreen)*.45+smoothstep(.62,.85,m)*(1.-smoothstep(1.,4.,vRW.y))*.25);}'+RK_COL+'\n{vec3 lf=texture2D(leafMap,vMapUv*1.7).rgb;lf=clamp((lf-.3)*1.28+.32,0.,1.);float pch=(texture2D(leafMap,vMapUv*.23+.37).g-.2)*1.5;float g=smoothstep(.33,.62,vGreen+(lf.g-.2)*.8+pch*smoothstep(.0,.25,vGreen+.12));vec3 lc=lf*vec3(1.15,1.12,1.);if(rkHQ>.5){float gv=rkV((vRW-rkOff)*.05+31.);lc*=mix(vec3(.74,.82,.76),vec3(1.04,1.,.86),smoothstep(.25,.75,gv))*(.9+lf.g*.25);lc=mix(lc,vec3(dot(lc,vec3(.3,.55,.15))),.14);diffuseColor.rgb*=1.-smoothstep(.2,.45,g)*(1.-smoothstep(.45,.75,g))*.35;}diffuseColor.rgb=mix(diffuseColor.rgb,lc,g);}').replace('#include <normal_fragment_maps>',RK_BUMP_GL).replace('#include <map_fragment>','#ifdef USE_MAP\nvec4 sdc=texture2D(map,vMapUv);if(rkHQ>.5)sdc.rgb=mix(sdc.rgb,textureLod(map,vMapUv,10.).rgb,.42);diffuseColor*=sdc;\n#endif').replace('#include <fog_fragment>','#ifdef USE_FOG\n{\n#ifdef FOG_EXP2\nfloat fd=fogDensity*.72*vFogDepth;float ff=1.-exp(-fd*fd);\n#else\nfloat ff=smoothstep(fogNear,fogFar,vFogDepth)*.8;\n#endif\ngl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor*vec3(.84,.91,.9),ff);}\n#endif');}
+  /* 08/12 (người dùng dặn): núi đá xa bị sương phủ trắng. Sương trên đá nhẹ hơn (mật độ ×0.72) và ngả xanh đá, núi giữ màu, chỉ mờ dần theo xa gần */;
   addSeeThrough(bayRockMat);
+  /* đồ họa đẹp: vân lồi lõm vẽ trong shader thay cho ảnh pháp tuyến lặp (gờ ngang cong như nét lông mày), nên ảnh pháp tuyến nhẹ đi */
+  function rkSync(){RK_HQ.value=bayHQ?1:0;bayRockMat.normalScale.setScalar(bayHQ?.65:1.3)}rkSync();
   const bayChunks=new Map();// "cx,cz" -> {P,I,T,D,H,S,UV,R}
   const bayExtraRocks=[];// mỏm đá phụ và vòng đảo quanh làng chài: [x,z,bán kính chặn] cho lưới dò đường
   const bayArchMeshes=[];
@@ -111,7 +181,9 @@
   let lmPost=null;const LM_PEAK={},lmRay=new THREE.Raycaster(),lmDown=new THREE.Vector3(0,-1,0),lmO=new THREE.Vector3();
   function lmGroundY(ms,x,z){lmO.set(x+BAY.x,600,z+BAY.z);lmRay.set(lmO,lmDown);const hs=lmRay.intersectObjects(ms,false);return hs.length?hs[0].point.y:null}
   function addKarst(x,z,r,h,k,opt={}){
-    if(opt.shape!=null)opt={...KSHAPES[opt.shape],...opt};const KT=opt.hi?KTH:KT0;if(bayKarstRec)bayKarstRec.push([x,z,r*Math.max(opt.sx||1,opt.sz||1)*1.04]);
+    if(opt.shape!=null)opt={...KSHAPES[opt.shape],...opt};const KT=opt.hi?KTH:bayHQ?KTM:KT0;
+    /* 09/12 đồ họa đẹp: mặt đá lồi lõm tự nhiên (khối phồng lớn, u nhỏ, gờ tầng đá) theo nhiễu 3D liền mạch; danh thắng đã duyệt hình nhẹ một nửa, Hang Luồn và khối có hang bên trong giữ nguyên */
+    const nat=KT===KTM&&!opt.cone&&!bayKarstRec?(opt.pale!=null||lmPale?.5:1)*(opt.round?.55:1):0;if(bayKarstRec)bayKarstRec.push([x,z,r*Math.max(opt.sx||1,opt.sz||1)*1.04]);
     const key=Math.floor(x/900)+','+Math.floor(z/900);let ch=bayChunks.get(key);if(!ch){ch={P:[],I:[],T:[],D:[],H:[],S:[],UV:[],R:[],O:[]};bayChunks.set(key,ch)}
     const base=ch.P.length/3,ph=bayHash(k,1.7,3.1)*6.28,lean=opt.lean||0,pinch=opt.pinch??1,dome0=opt.dome??(.16+bayHash(k,2,5)*.14),rot=opt.rot??bayHash(k,9,1)*6.28,cr=Math.cos(rot),sr=Math.sin(rot);
     const floating=opt.y0!=null,yb=floating?opt.y0:-4,total=floating?h:h+4;
@@ -123,7 +195,7 @@
     for(let i=0;i<KT.n;i++){const t=KT.t[i],al=KT.a[i];
       let prof=opt.cone?Math.pow(Math.max(0,1-t*.92),.9):1-taper*t+(opt.round?0:.06*Math.sin(Math.PI*t));
       if(steps){const f=t*steps,fl=Math.floor(f);prof*=1-.18*(fl+baySm(.6,1,f-fl))/steps}
-      if(t>1-dome){const u=(t-(1-dome))/dome;prof*=Math.pow(Math.max(0,1-u*u),opt.round?.42:.34)}
+      if(t>1-dome){const u=(t-(1-dome))/dome;prof*=Math.pow(Math.max(0,1-u*u),opt.round?.42:nat?.44:.34)}/* đồ họa đẹp: đỉnh tròn tù hơn như núi đá phủ cây thật */
       if(!opt.round&&!floating)prof*=1+.1*Math.exp(-((t/.1)**2));// chân loe nhẹ ra mặt nước
       if(pinch!==1)prof*=pinch+(1-pinch)*baySm(.04,.6,t);
       if(opt.bulge)prof*=1+opt.bulge*Math.exp(-(((t-(opt.bulgeAt??.72))/.15)**2));
@@ -138,7 +210,10 @@
       const crown=baySm(.55,1,t);
       // mặt đá bào mòn không đều: nhiều lớp gợn theo cả góc lẫn chiều cao, lệch pha từng đảo
       const nz=opt.round?1+.08*Math.sin(al*3+ph)+.05*Math.sin(al*5+t*4+ph):1+rough*(.75*Math.sin(al*2+ph+t*1.7)+.55*Math.sin(al*3+ph*1.9+t*3.3)+.35*Math.sin(al*5+ph*2.3+t*5.1)+.25*Math.sin(al*7-ph+t*7.3)+.3*(bayHash(al*5,t*9,k)-.5))*(1-.6*baySm(1-dome,1,t))+crown*(.09*Math.sin(al*2+ph*1.7)+.06*Math.sin(al*4-ph))-ribA*crev;
-      const rr=r*prof*nz*KT.ring[i],px=Math.cos(al)*rr*sx+lean*t*t*total,pz=Math.sin(al)*rr*sz;
+      let nq=1;if(nat&&KT.ring[i]){const ca=Math.cos(al),sa=Math.sin(al),sc=1/Math.max(6,r),fade=(1-.7*baySm(1-dome*.6,1,t))*baySm(-.02,.12,t);
+        nq=1+nat*fade*(.26*(vn3(ca*1.5+k*.37,sa*1.5,wy*sc*1.6)-.5)+.14*(vn3(ca*4+k,sa*4+3.1,wy*sc*4.5)-.5)+.07*(vn3(ca*9+2,sa*9,wy*sc*10)-.5));
+        if(!opt.round)nq*=1+nat*.05*(baySm(.5,.9,.5+.5*Math.sin(wy*sc*7+vn3(ca*2,sa*2,wy*sc)*4))-.5)*(1-baySm(.6,1,t))}
+      const rr=r*prof*nz*nq*KT.ring[i],px=Math.cos(al)*rr*sx+lean*t*t*total,pz=Math.sin(al)*rr*sz;
       ch.P.push(x+px*cr-pz*sr,wy,z+px*sr+pz*cr);ch.T.push(t);ch.D.push(opt.round?.15:1-dome);ch.H.push(bayHash(k+i*.37,t*7,al));ch.S.push(opt.round?1:0);ch.R.push(crev);ch.O.push(opt.pale??(lmPale&&(r<30?3:4)));
       ch.UV.push(KT.u[i]*reps,wy/44+vo);}
     for(const j of KT.idx)ch.I.push(base+j);
@@ -323,7 +398,7 @@
     const m=new THREE.Mesh(new THREE.CylinderGeometry(R,R,top-bottom,96,1,true),new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,fog:false,toneMapped:false,side:THREE.BackSide}));
     m.position.y=(top+bottom)/2;m.renderOrder=-9;m.frustumCulled=false;return m;
   }
-  let bayBackdrop=null;
+  let bayBackdrop=null;baySkyTarget();baySkyApply(1);/* bầu trời đã chọn (sau khi có bayBackdrop) */
   // ---- Du thuyền 5 sao: thân xanh ngọc, ba tầng trắng có dải kính, boong mũi gỗ, lan can kính ----
   bayMult=()=>bayShip.mult||1;
   function setBayMult(N){const M=bayMult();if(N===M)return;
@@ -1287,7 +1362,7 @@
   function tdAtDoor(){if(!bayMode||!bayBuilt)return false;if(!tdSnap)tdSnapTake();tdIslandCam();islandName(true);/* 3.40: ra cửa: đứng cách cửa 1 m, quay lưng về cửa; vướng thì tìm ô trống kế bên; 27/11: camera phía đối diện nhìn về nhà */const exitAt=(x,z,yaw)=>{let p=[x,z];if(typeof tdWalkable==='function'&&!tdWalkable(x,z)){const dx=Math.sin(yaw),dz=Math.cos(yaw);p=null;for(let k=1;k<=8&&!p;k++){const q=[x+dx*k*.25,z+dz*k*.25];if(tdWalkable(...q))p=q}for(let r=.5;r<=2.5&&!p;r+=.5)for(let k=0;k<12&&!p;k++){const a=k*Math.PI/6,q=[x+Math.cos(a)*r,z+Math.sin(a)*r];if(tdWalkable(...q))p=q}p=p||[x,z]}bayIsland={x:p[0],z:p[1],yaw,path:[],then:null,t:0};viewYaw=Math.PI+tdRy();{/* lùi đủ xa để bề ngang ngôi nhà vừa khung (điện thoại dọc lùi xa hơn) */const half=arguments[0]==='med'?TD_MED.h:TD_H.z,t=Math.tan(camera.fov*Math.PI/360)*camera.aspect,wd=camera.aspect<1?1.25:1;bayZoom=bayZoomS=Math.max(1.6,Math.min(BZ_MAX,(half+1.5)/t/(3.7*wd)))}tdExitPick={yaw,t:0,k:0}/* trên đảo camera = cam0 (hướng người) + viewYaw; góc né vật che chọn ở khung hình đầu khi cảnh đảo đã hiện lại */};if(arguments[0]==='med'){exitAt(TD_MED.x-TD_MED.h-1,TD_MED.z,-Math.PI/2);document.body.classList.add('bay-island');refreshIslandHud();bayCaption('🚪 Đã ra khỏi Nhà Thiền · chạm cửa lùa để vào lại',4500);return true}exitAt(TD_DOOR[0]-1,0,-Math.PI/2);document.body.classList.add('bay-island');/* đứng trên hiên trước cửa, quay mặt ra biển; camera nhìn từ phía cầu tàu vào */refreshIslandHud();bayCaption('🚪 Đã ra trước cửa nhà · bấm nhà để vào lại, bấm đảo để dạo, bấm mặt nước để về tàu',5500);return true}
   window.__tdAtDoor=tdAtDoor;
   window.__tdT={go:k=>islandGoNow(k||'island'),me:()=>bayIsland&&{x:bayIsland.x,z:bayIsland.z,path:bayIsland.path.map(q=>q.map(v=>+v.toFixed(1))),then:bayIsland.then},set:(x,z,y)=>{bayIsland.x=x;bayIsland.z=z;bayIsland.path=[];if(y!=null)bayIsland.yaw=y},ok:(x,z)=>tdWalkable(x,z),coll:()=>TD_COLL.slice(),med:()=>TD_MED,house:()=>TD_H,scr:(x,y,z)=>{const v=TU_DAO.group.localToWorld(new THREE.Vector3(x,tdGroundY(x,z)+y,z)).project(camera);return [(v.x+1)/2,(1-v.y)/2,v.z]}};/* kiểm thử chạm trên đảo */
-  function islandName(on){const nm=document.querySelector('.immersive-name');if(nm)nm.textContent=on?'✧ LÀNG YÊN - ĐẢO YÊN':'✧ LÀNG YÊN - VỊNH YÊN'}
+  function islandName(on){const nm=document.querySelector('.immersive-name');if(nm)nm.textContent=on?'Đảo Yên':'Vịnh Yên'}
   // back: bấm Về tàu → nạp lại trạng thái đã lưu; 'new': chọn chuyến mới ngay trên đảo → bỏ bản lưu; không truyền (vào nhà, rời vịnh) → giữ bản lưu
   function islandBoardNow(back){if(!bayIsland)return;cdEnd(true);if(TD_ACT.mode){TD_ACT.leaveCont=null;shEnd(true)}tdBinsHome();TD_ACT.seq=null;if(bayAvatar)bayAvatar.crouch=0;bayIsland=null;if(bayShip)bayShip.cam0=null;shPills();shPanel(null);document.body.classList.remove('bay-island');viewYaw=0;islandName(false);refreshIslandHud();
     if(back==='new'){tdSnapDrop();return}if(!back)return;const resumed=tdSnapRestore(true);if(back&&!resumed)bayCaption('⛵ Đã về tàu · tàu neo ở cầu tàu Đảo Yên',3500);refreshBayHud();drawBayMap();return resumed}
@@ -2137,9 +2212,9 @@
     bayGroup=root;
     window.__bayRockCount={field:(d.nature.find(n=>n.kind==='karst_field')?.params.items.length)||0,extra:bayExtraRocks.length,cells:STREAM.cells.size,landmarks:STREAM.lms.length};
     /* Trang lite: nền tĩnh cát trắng biển xanh. Bỏ trời mây và mặt biển gợn sóng (shader nặng), thay bằng mặt biển phẳng một màu và nền trời vẽ sẵn một lần */
-    if(LITE){baySky.visible=false;baySea.visible=false;bayShip.group.visible=false;const sea=new THREE.Mesh(new THREE.PlaneGeometry(4000,4000),new THREE.MeshBasicMaterial({color:'#4fb0c0',fog:false,toneMapped:false}));sea.rotation.x=-Math.PI/2;sea.position.set(TU_DAO.x,-.03,TU_DAO.z);root.add(sea);
+    if(LITE){baySky.visible=false;baySea.visible=false;bayShip.group.visible=false;const sea=new THREE.Mesh(new THREE.PlaneGeometry(4000,4000),new THREE.MeshBasicMaterial({color:'#4fb0c0',fog:false,toneMapped:false}));sea.rotation.x=-Math.PI/2;sea.position.set(TU_DAO.x,-.03,TU_DAO.z);root.add(sea);bayLiteSea=sea;
       const cv=document.createElement('canvas');cv.width=4;cv.height=256;const x=cv.getContext('2d'),gr=x.createLinearGradient(0,0,0,256);gr.addColorStop(0,'#bfe0ea');gr.addColorStop(.7,'#e4f1f2');gr.addColorStop(1,'#f3f6f1');x.fillStyle=gr;x.fillRect(0,0,4,256);
-      const tx=new THREE.CanvasTexture(cv);tx.colorSpace=THREE.SRGBColorSpace;window.__liteBayBg=tx}
+      const tx=new THREE.CanvasTexture(cv);tx.colorSpace=THREE.SRGBColorSpace;window.__liteBayBg=tx;bayLiteBg={cv,tx}}
     bayChunks.clear();if(!LITE)addTuDaoMountain();
     bayKarstMeshes=finishKarsts();
     buildTuDao();
@@ -2234,10 +2309,14 @@
   function stopShip(){dropPause();dropPause();endTour(false);bayShip.path=[];bayShip.dest=null;bayShip.stopped=true;bayMarker.visible=false;refreshBayHud();drawBayMap()}
   // ---- Âm sóng tổng hợp tại chỗ ----
   // Âm thanh của vịnh: Sóng biển · Nhạc (nhạc thiền tạo ngay trên máy) · Im lặng. Lưu lựa chọn trên máy.
-  let bayAudio=null,bayAudioMode='waves';try{const m=localStorage.getItem('yen_bay_audio');bayAudioMode=['waves','music','silent'].includes(m)?m:(localStorage.getItem('yen_bay_sound')==='0'?'silent':'waves')}catch(e){}
-  const BAY_AUDIO={waves:['🌊','Sóng biển'],music:['🎵','Nhạc'],silent:['🔇','Im lặng']};
+  /* 08/12 (người dùng dặn): thêm 🌧 Tiếng mưa; 🔇 là Im lặng hoàn toàn (window.anyenQuiet, forest-sound.js: tắt mọi âm thanh ở cả ba vùng).
+     Khi bật 🌦 Mưa nhẹ, tiếng mưa khẽ hoà dưới tiếng sóng hoặc nhạc. Nút âm thanh nằm ở hàng nút tròn trên đầu, chạm là đổi: Sóng → Mưa → Nhạc → Im lặng. */
+  let bayAudio=null,bayAudioMode='waves';try{const m=localStorage.getItem('yen_bay_audio');bayAudioMode=['waves','rain','music','silent'].includes(m)?m:(localStorage.getItem('yen_bay_sound')==='0'?'silent':'waves')}catch(e){}
+  const BAY_AUDIO={waves:['🌊','Sóng biển'],rain:['🌧','Tiếng mưa'],music:['🎵','Nhạc'],silent:['🔇','Im lặng hoàn toàn']},BAY_AUDIO_ORDER=['waves','rain','music','silent'];
+  const bayAudioEff=()=>window.anyenQuiet&&window.anyenQuiet.on?'silent':bayAudioMode;
+  function bayRainAmb(){const A=window.anyenAmbient;if(!A)return;const want=bayAudioEff()!=='silent'&&(bayAudioMode==='rain'||bayRainOn);if(want)A.play('rain',bayAudioMode==='rain'?1:.45);else A.stop('rain')}
   function startBaySound(){
-    stopBaySound(true);if(bayAudioMode==='silent')return;
+    stopBaySound(true);bayRainAmb();if(bayAudioEff()==='silent'||bayAudioMode==='rain')return;
     try{const a=new(window.AudioContext||window.webkitAudioContext)(),master=a.createGain();master.gain.value=0;master.connect(a.destination);const st={a,master,timers:[]};
       if(bayAudioMode==='waves'){const len=a.sampleRate*4,buf=a.createBuffer(1,len,a.sampleRate),d=buf.getChannelData(0);let b0=0,b1=0;for(let i=0;i<len;i++){const w=Math.random()*2-1;b0=.997*b0+w*.029;b1=.985*b1+w*.032;d[i]=(b0+b1)*.9}
         const src=a.createBufferSource();src.buffer=buf;src.loop=true;const lp=a.createBiquadFilter();lp.type='lowpass';lp.frequency.value=480;const g=a.createGain();g.gain.value=.3;
@@ -2252,15 +2331,38 @@
         master.gain.linearRampToValueAtTime(.8,a.currentTime+3)}
       bayAudio=st}catch(e){bayAudio=null}
   }
-  function stopBaySound(quick){if(!bayAudio)return;const {a,master,timers}=bayAudio;bayAudio=null;timers.forEach(clearInterval);try{master.gain.cancelScheduledValues(a.currentTime);master.gain.setValueAtTime(master.gain.value,a.currentTime);master.gain.linearRampToValueAtTime(0,a.currentTime+(quick?.2:.6));setTimeout(()=>a.close(),quick?300:800)}catch(e){}}
-  function setBayAudio(mode){bayAudioMode=mode;try{localStorage.setItem('yen_bay_audio',mode)}catch(e){}if(bayMode)startBaySound();refreshBayHud();if(typeof refreshOpts==='function')refreshOpts();bayCaption(BAY_AUDIO[mode][0]+' Âm thanh: '+BAY_AUDIO[mode][1],2500)}
+  function stopBaySound(quick){if(!bayMode&&window.anyenAmbient)window.anyenAmbient.stop('rain',quick);if(!bayAudio)return;const {a,master,timers}=bayAudio;bayAudio=null;timers.forEach(clearInterval);try{master.gain.cancelScheduledValues(a.currentTime);master.gain.setValueAtTime(master.gain.value,a.currentTime);master.gain.linearRampToValueAtTime(0,a.currentTime+(quick?.2:.6));setTimeout(()=>a.close(),quick?300:800)}catch(e){}}
+  function setBayAudio(mode){bayAudioMode=mode;try{localStorage.setItem('yen_bay_audio',mode)}catch(e){}if(window.anyenQuiet)window.anyenQuiet.set(mode==='silent');if(bayMode)startBaySound();refreshBayHud();if(typeof refreshOpts==='function')refreshOpts();bayCaption(BAY_AUDIO[mode][0]+' Âm thanh: '+BAY_AUDIO[mode][1],2500)}
   // ---- Bảng điều khiển và bản đồ ----
   bayHUD=document.createElement('div');bayHUD.id='bayHUD';bayHUD.setAttribute('role','region');bayHUD.setAttribute('aria-label','Vịnh Hạ Long');
-  bayHUD.innerHTML='<div class="bay-row" style="position:relative"><button type="button" data-bay="status" class="bay-status" title="Hành trình: Tour · Dạo vịnh · Điểm đến"><span class="bay-st-ico">⚓</span><span class="bay-st-text">Đang neo</span><span class="bay-st-more" aria-hidden="true"><b> · Hành trình</b> ▾</span></button><button type="button" data-bay="pause" class="bay-stop" title="Dừng thuyền ngắm cảnh" aria-label="Dừng thuyền ngắm cảnh" aria-pressed="false">⏸️<span> Ngắm cảnh</span></button><button type="button" data-bay="fast" class="bay-fast" title="Đi nhanh: tốc độ ×5" aria-label="Đi nhanh, tốc độ nhân 5" aria-pressed="false">⏩<span> Nhanh</span></button><i class="bay-sep" aria-hidden="true"></i><button type="button" data-bay="views" title="Góc nhìn: mũi tàu, boong thượng, ngắm tàu từ xa, ngắm vịnh từ trên cao" aria-label="Chọn góc nhìn">🎥<span> Góc nhìn</span></button><button type="button" data-bay="photo" title="Chụp ảnh" aria-label="Chụp ảnh">📷<span> Chụp ảnh</span></button><button type="button" data-bay="clean" title="Toàn cảnh: ẩn hết nút, chạm màn hình để hiện lại" aria-label="Toàn cảnh, ẩn hết nút">⛶<span> Toàn cảnh</span></button><button type="button" data-bay="audio" title="Âm thanh" aria-label="Chọn âm thanh">🌊<span> Âm thanh</span></button><button type="button" data-bay="tudao" title="Đi từ từ tới Đảo Yên của bạn (muốn tới liền: chọn Đảo Yên trong Bản đồ)" aria-label="Đến Đảo Yên">🏝<span> Đảo Yên</span></button></div><div class="bay-row bay-pause-row" id="bayPauseRow" hidden><button type="button" data-bp2="left" title="Xoay trái (giữ để xoay)" aria-label="Xoay trái">⟲<span> Xoay trái</span></button><button type="button" data-bp2="auto" title="Tự xoay 360°" aria-label="Tự xoay 360 độ" aria-pressed="false">🔄<span> 360°</span></button><button type="button" data-bp2="right" title="Xoay phải (giữ để xoay)" aria-label="Xoay phải">⟳<span> Xoay phải</span></button><button type="button" data-bp2="front" title="Nhìn về mũi tàu" aria-label="Nhìn về mũi tàu">⬆<span> Mũi tàu</span></button><i class="bay-sep" aria-hidden="true"></i><button type="button" data-bp2="bowl" title="Xoay mũi tàu sang trái (giữ để xoay)" aria-label="Xoay mũi tàu sang trái">↶<span> Quay tàu</span></button><button type="button" data-bp2="bowr" title="Xoay mũi tàu sang phải (giữ để xoay)" aria-label="Xoay mũi tàu sang phải">↷<span> Quay tàu</span></button><button type="button" data-bp2="go" class="bay-go" title="Đi tiếp" aria-label="Đi tiếp">▶<span> Đi tiếp</span></button><button type="button" data-bp2="end" title="Kết thúc hành trình, neo tại đây" aria-label="Kết thúc hành trình">⏹<span> Neo lại</span></button></div><div class="bay-pop" id="bayAudioPop" role="menu" hidden><button type="button" role="menuitemradio" data-aud="waves">🌊 Sóng biển</button><button type="button" role="menuitemradio" data-aud="music">🎵 Nhạc thư giãn</button><button type="button" role="menuitemradio" data-aud="silent">🔇 Im lặng</button></div>';
+  bayHUD.innerHTML='<div class="bay-row" style="position:relative"><button type="button" data-bay="status" class="bay-status" title="Hành trình: Tour · Dạo vịnh · Điểm đến"><span class="bay-st-ico">⚓</span><span class="bay-st-text">Đang neo</span><span class="bay-st-more" aria-hidden="true"><b> · Hành trình</b> ▾</span></button><button type="button" data-bay="pause" class="bay-stop" title="Dừng thuyền ngắm cảnh" aria-label="Dừng thuyền ngắm cảnh" aria-pressed="false">⏸️<span> Ngắm cảnh</span></button><button type="button" data-bay="fast" class="bay-fast" title="Đi nhanh: tốc độ ×5" aria-label="Đi nhanh, tốc độ nhân 5" aria-pressed="false">⏩<span> Nhanh</span></button><i class="bay-sep" aria-hidden="true"></i><button type="button" data-bay="views" title="Góc nhìn: mũi tàu, boong thượng, ngắm tàu từ xa, ngắm vịnh từ trên cao" aria-label="Chọn góc nhìn">🎥<span> Góc nhìn</span></button><button type="button" data-bay="photo" title="Chụp ảnh" aria-label="Chụp ảnh">📷<span> Chụp ảnh</span></button><button type="button" data-bay="clean" title="Toàn cảnh: ẩn hết nút, chạm màn hình để hiện lại" aria-label="Toàn cảnh, ẩn hết nút">⛶<span> Toàn cảnh</span></button><button type="button" data-bay="tudao" title="Đi từ từ tới Đảo Yên của bạn (muốn tới liền: chọn Đảo Yên trong Bản đồ)" aria-label="Đến Đảo Yên">🏝<span> Đảo Yên</span></button></div><div class="bay-row bay-pause-row" id="bayPauseRow" hidden><button type="button" data-bp2="left" title="Xoay trái (giữ để xoay)" aria-label="Xoay trái">⟲<span> Xoay trái</span></button><button type="button" data-bp2="auto" title="Tự xoay 360°" aria-label="Tự xoay 360 độ" aria-pressed="false">🔄<span> 360°</span></button><button type="button" data-bp2="right" title="Xoay phải (giữ để xoay)" aria-label="Xoay phải">⟳<span> Xoay phải</span></button><button type="button" data-bp2="front" title="Nhìn về mũi tàu" aria-label="Nhìn về mũi tàu">⬆<span> Mũi tàu</span></button><i class="bay-sep" aria-hidden="true"></i><button type="button" data-bp2="bowl" title="Xoay mũi tàu sang trái (giữ để xoay)" aria-label="Xoay mũi tàu sang trái">↶<span> Quay tàu</span></button><button type="button" data-bp2="bowr" title="Xoay mũi tàu sang phải (giữ để xoay)" aria-label="Xoay mũi tàu sang phải">↷<span> Quay tàu</span></button><button type="button" data-bp2="go" class="bay-go" title="Đi tiếp" aria-label="Đi tiếp">▶<span> Đi tiếp</span></button><button type="button" data-bp2="end" title="Kết thúc hành trình, neo tại đây" aria-label="Kết thúc hành trình">⏹<span> Neo lại</span></button></div><div class="bay-pop" id="bayAudioPop" role="menu" hidden></div>';
+
+  /* 08/12 (người dùng dặn): lựa chọn bầu trời là nút tròn bật/tắt ngay như thanh nút Xứ Yên, không mở bảng: 🌅 Hoàng hôn (tắt là ban ngày) · 🌦 Mưa nhẹ · ✨ Đồ họa đẹp (bản lite không có) */
+  {const st=document.createElement('style');st.textContent='#bayHUD .bay-sky-row{display:flex;gap:6px;justify-content:center;pointer-events:none}#bayHUD .bay-sky-row button.yt-pill{pointer-events:auto;border:1px solid #c8a96a99;border-radius:999px;background:#0b2d28e6;color:#f5e6c9;font-size:16px;line-height:1;padding:8px 10px;min-height:38px;min-width:42px}#bayHUD .bay-sky-row button.yt-pill[aria-pressed=true]{background:#6f6544ee;border-color:#e0c48a;color:#fff3d6;box-shadow:0 0 0 1px #e0c48a55 inset}html.lite #bayHUD .bay-hq,body.anyen-lite #bayHUD .bay-hq{display:none}';document.head.appendChild(st)}
+  const BSKY_TIP={sky:['🌅 Hoàng hôn (đang bật). Chạm để về ban ngày','🌅 Hoàng hôn. Chạm để bật (đang là ban ngày)'],rain:['🌦 Mưa nhẹ (đang bật). Chạm để tạnh mưa','🌦 Mưa nhẹ. Chạm để bật'],hq:['✨ Đồ họa đẹp (đang bật): mặt nước phản chiếu đảo và du thuyền. Tắt nếu máy chạy chậm','✨ Đồ họa đẹp: mặt nước phản chiếu đảo và du thuyền. Chạm để bật']};
+  function baySkySync(){if(typeof bayHUD==='undefined'||!bayHUD||!bayHUD.querySelector)return;const set=(sel,on,k)=>{const b=bayHUD.querySelector(sel);if(!b)return;b.setAttribute('aria-pressed',String(on));b.title=BSKY_TIP[k][on?0:1];b.setAttribute('aria-label',b.title)};
+    set('[data-sky]',baySkyMode==='dusk','sky');set('[data-rain]',bayRainOn,'rain');set('[data-hq]',bayHQ,'hq');const hq=bayHUD.querySelector('[data-hq]');if(hq)hq.hidden=!!window.anyenLite}
+  baySkySync();
+  window.__bayTop={state:()=>({dusk:baySkyMode==='dusk',rain:bayRainOn,hq:bayHQ,sound:BAY_AUDIO[bayAudioEff()]}),
+    tap(k){if(k==='chieu')setBaySky(baySkyMode==='dusk'?'day':'dusk',null);else if(k==='mua')setBaySky(null,!bayRainOn);else if(k==='hq')setBayHQ(!bayHQ);
+      else if(k==='am'){const i=BAY_AUDIO_ORDER.indexOf(bayAudioEff());setBayAudio(BAY_AUDIO_ORDER[(i+1)%BAY_AUDIO_ORDER.length])}else if(k==='map'){if(typeof closeSheet==='function')closeSheet();openBayMap()}}};
+  window.addEventListener('anyen-quiet',()=>{if(bayMode)startBaySound();if(typeof refreshOpts==='function')refreshOpts()});
+  bayHUD.addEventListener('click',e=>{const b=e.target.closest('[data-sky],[data-rain],[data-hq]');if(!b)return;e.stopPropagation();
+    if(b.dataset.sky)setBaySky(baySkyMode==='dusk'?'day':'dusk',null);else if(b.dataset.rain)setBaySky(null,!bayRainOn);else setBayHQ(!bayHQ)});
+  /* 08/12 (người dùng dặn): lần đầu vào Vịnh Yên hiện một dòng chú thích nhỏ: cảnh vẽ từ nguyên mẫu Vịnh Hạ Long. Hiện một lần (khoá vinh-nguyen-mau), chạm ✕ để tắt, tự ẩn sau ~14 giây */
+  window.__bayProtoNote=()=>{try{if(localStorage.getItem('vinh-nguyen-mau'))return}catch(e){return}
+    let tries=0;(function show(){if(!bayMode)return;if(document.body.classList.contains('bay-outfit-open')){if(++tries<120)setTimeout(show,1000);return}
+      try{localStorage.setItem('vinh-nguyen-mau','1')}catch(e){}
+      const n=document.createElement('div');n.id='bayProtoNote';n.setAttribute('role','note');
+      n.innerHTML='<span>🌿 Vịnh Yên được vẽ từ nguyên mẫu <b>Vịnh Hạ Long, Việt Nam</b>. Mời bạn thong thả ngắm.</span><button type="button" aria-label="Tắt chú thích">✕</button>';
+      const st=document.createElement('style');st.textContent='#bayProtoNote{position:fixed;z-index:60;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 32vh);transform:translateX(-50%);display:flex;align-items:center;gap:10px;width:max-content;max-width:min(380px,calc(100vw - 32px));box-sizing:border-box;padding:10px 8px 10px 14px;border-radius:16px;background:#0b2d28ec;border:1px solid #c8a96a88;color:#f3e7cc;font:13.5px/1.45 system-ui,sans-serif;box-shadow:0 10px 30px #0007;transition:opacity .6s}#bayProtoNote b{color:#f5deb1;font-weight:600}#bayProtoNote button{flex:none;border:0;background:transparent;color:#e0c48a;font-size:16px;min-width:36px;min-height:36px;border-radius:50%;cursor:pointer}body.bay-clean #bayProtoNote,body:not(.yen-bay) #bayProtoNote{display:none}';
+      document.head.appendChild(st);document.body.appendChild(n);
+      const close=()=>{n.style.opacity='0';setTimeout(()=>{n.remove();st.remove()},650)};n.querySelector('button').addEventListener('click',e=>{e.stopPropagation();close()});setTimeout(close,14000)})()};
+  window.__baySky={set:(m,r)=>setBaySky(m,r,true),hq:on=>{bayHQ=!!on;rkSync();baySkySync()},now:()=>{const v=new THREE.Vector3();camera.getWorldDirection(v);return {mode:baySkyMode,rain:bayRainOn,hq:bayHQ,refl:bayU.reflOn.value,az:Math.atan2(v.x,v.z)}}};
   const bayCapBox=document.createElement('div');bayCapBox.id='bayCapBox';bayCapBox.innerHTML='<div class="bay-caption" id="bayCaption" aria-live="polite"></div>';document.body.appendChild(bayCapBox);
   document.body.appendChild(bayHUD);
   const BAY_TABS='<div class="bay-tabs" role="tablist"><button type="button" role="tab" data-tab="tour" aria-label="Tour trải nghiệm">🧭<span> Tour trải nghiệm</span></button><button type="button" role="tab" data-tab="cruise" aria-label="Dạo ngắm vịnh">⛵<span> Dạo ngắm vịnh</span></button><button type="button" role="tab" data-tab="dest" aria-label="Điểm đến">📍<span> Điểm đến</span></button></div>';
-  const BAY_FOOT='<div class="bay-sheet-foot"><span>Tốc độ</span><button type="button" data-opt="slow">▶ Thong thả</button><button type="button" data-opt="fast">⏩ Nhanh ×5</button><span>Âm thanh</span><button type="button" data-opt="aud" data-mode="waves">🌊 Sóng</button><button type="button" data-opt="aud" data-mode="music">🎵 Nhạc</button><button type="button" data-opt="aud" data-mode="silent">🔇 Im lặng</button></div>';
+  const BAY_FOOT='<div class="bay-sheet-foot"><span>Tốc độ</span><button type="button" data-opt="slow">▶ Thong thả</button><button type="button" data-opt="fast">⏩ Nhanh ×5</button><span>Âm thanh</span><button type="button" data-opt="aud" data-mode="waves">🌊 Sóng</button><button type="button" data-opt="aud" data-mode="rain">🌧 Mưa</button><button type="button" data-opt="aud" data-mode="music">🎵 Nhạc</button><button type="button" data-opt="aud" data-mode="silent">🔇 Im lặng</button></div>';
   bayMapBox=document.createElement('div');bayMapBox.id='bayMap';bayMapBox.setAttribute('role','dialog');bayMapBox.setAttribute('aria-label','Bản đồ vịnh Hạ Long');
   bayMapBox.innerHTML='<div class="bay-map-head"><b>⛵ Du thuyền Yên</b><button type="button" data-bay="map-close">✕ Đóng</button></div>'+BAY_TABS+'<div class="bay-regions" id="bayRegions" role="tablist"></div><canvas id="bayMapCanvas" width="720" height="620"></canvas><p class="bay-map-note">Chạm một điểm trên bản đồ hoặc tên danh thắng để đến ngay. Bấm 📸 để đến điểm check-in và mở máy ảnh, danh thắng ở phía sau lưng bạn. Vị trí theo bản đồ thật (gần đúng), kích thước đảo được phóng đại.</p><div class="bay-map-places" id="bayMapPlaces"></div>'+BAY_FOOT;
   document.body.appendChild(bayMapBox);
@@ -2328,7 +2430,7 @@
     if(o.dataset.opt==='slow'||o.dataset.opt==='fast'||o.dataset.opt==='fast9'){setBayMult(o.dataset.opt==='slow'?1:5);bayStatusKey='';refreshBayHud();refreshOpts();if(baySheet.classList.contains('open')&&!baySheet.classList.contains('bay-views-mode'))openTrip(lastTrip)}
     if(o.dataset.opt==='aud')setBayAudio(o.dataset.mode)});
   function refreshOpts(){const M=bayMult();for(const [k,v] of [['slow',1],['fast',5],['fast9',-1]])for(const b of document.querySelectorAll('[data-opt="'+k+'"]'))b.setAttribute('aria-pressed',String(M===v));
-    for(const b of document.querySelectorAll('[data-opt="aud"]'))b.setAttribute('aria-pressed',String(b.dataset.mode===bayAudioMode))}
+    for(const b of document.querySelectorAll('[data-opt="aud"]'))b.setAttribute('aria-pressed',String(b.dataset.mode===bayAudioEff()))}
   const lmById=id=>bayData?.props.find(p=>p.kind==='landmark'&&p.id===id);
   function legLength(fx,fz,tx,tz){const p=findPath(fx,fz,tx,tz);if(!p)return Math.hypot(tx-fx,tz-fz)*1.3;let len=0,x=fx,z=fz;for(const [a,b] of p){len+=Math.hypot(a-x,b-z);x=a;z=b}return len}
   // Thời gian: trên web theo tốc độ tàu trong cảnh; ngoài đời theo tốc độ tàu du lịch thật (ước tính, ghi trong dữ liệu).
@@ -2964,7 +3066,7 @@
     if(label==='Đảo Yên của bạn'){tuDaoPending=null;if(bayTour)tdDockGlide(S);else{dockAtTuDao();bayCaption('⚓ Mũi tàu đã chạm đầu cầu tàu · bấm vào đảo để lên Đảo Yên',7000)}}}
   const bayNear10=o=>{let p=o.userData.__wp;if(!p){p=o.getWorldPosition(new THREE.Vector3());o.userData.__wp=p}return Math.hypot(p.x-bayAvatar.pos.x,p.z-bayAvatar.pos.z)<10};
   function updateBay(dt){
-    const t=performance.now()/1000;bayU.time.value=t;const S=bayShip;
+    const t=performance.now()/1000;bayU.time.value=t;const S=bayShip;baySkyTick(dt||0);
     if(bayBuilt){
       if(!!bayIsland!==STREAM.island){STREAM.island=!!bayIsland;STREAM.todo=null;if(bayIsland)ensureIslandScene();if(!tdFly)bayFade()}
       streamUpdate(bayPlay?bayPlay.x:S.x,bayPlay?bayPlay.z:S.z,dt);/* đang bơi / chèo xa tàu: dựng đảo quanh người */bayLandGroup.visible=!bayIsland;if(bayIslandScene)bayIslandScene.visible=!!bayIsland;
@@ -3040,6 +3142,7 @@
     // ống nhìn xuyên: tới ngực người, hoặc tới thân tàu khi ngắm từ xa
     meTag.visible=view==="far";SEE.on.value=bayDbgCam||cv==='peak'||cv==='sky'?0:1;SEE.onShip.value=view==='far'?0:1;SEE.cam.value.copy(camera.position);
     if(view==='far'){const c=bayShip.group.position;SEE.tgt.value.set(c.x+BAY.x,6,c.z+BAY.z);SEE.rad.value=16}else{SEE.tgt.value.set(bayTmp.x,bayTmp.y+1.1,bayTmp.z);SEE.rad.value=view==='photo'?2.4:2.1}
+    bayReflect();
   }
   function loadBayData(){if(bayLoading)return bayLoading;bayLoading=window.anyenCachedText('data/world-halong_bay.json?v=1f1c8525').then(t=>JSON.parse(t)).then(d=>{if(!d?.map)throw Error('no map');bayData=d;window.anyenBayWorld=d;return d}).catch(e=>{window.anyenBayError=String(e?.message||e);bayLoading=null;throw e});return bayLoading}
   __bayExport({bayCaption,bayDress,bayTap,bayZoomBy,buildBay,closeBayOutfit,closePhoto,dropPause,endTour,goLandmark,goTuDao,islandBoardNow,loadBayData,openBayMap,openBayOutfit,pauseShip,pines,refreshBayHud,resumeShip,sailToStop,setDestination,startTour,stopBaySound,tdGroundY,tuDaoTap,updateBay,viewPoint});
