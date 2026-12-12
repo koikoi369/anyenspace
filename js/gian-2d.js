@@ -131,7 +131,7 @@
   function gift(booth){const put=h=>{const n=card&&card.querySelector('.g2-gift');if(n)n.innerHTML=h};
     if(!window.anyenGifts||!window.anyenGifts.boothComplete)return;
     window.anyenGifts.boothComplete(booth).then(r=>{const st=r&&r.status;
-      if(st==='awarded')put('🎁 <b>'+esc(r.giver)+'</b> gửi bạn <b>'+esc(((r.emoji||'')+' '+r.name).trim())+'</b>. Quà đã nằm trong Túi An Yên.<div class="g2-rw"><button type="button" class="go" data-gift>Mở quà</button></div>');
+      if(st==='awarded')put('🎁 <b>'+esc(r.giver)+'</b> gửi bạn <b>'+esc(((r.emoji||'')+' '+r.name).trim())+'</b>. Bạn đã có phần quà từ nhà tài trợ trong Túi An Yên, theo dõi thông tin để nhận quà nhé.<div class="g2-rw"><button type="button" class="go" data-gift>Mở quà</button></div>');
       else if(st==='login')put('<span style="opacity:.85">'+signIn+' để nhận quà cảm ơn từ gian hàng vào Túi An Yên.</span>');
       else if(st==='has_gift')put('<span style="opacity:.85">🎁 Mùa này bạn đã nhận quà của gian này rồi. Cảm ơn bạn đã ghé lại.</span>');
       else if(st==='no_stock')put('<span style="opacity:.85">Quà của gian đang tạm hết. Cảm ơn bạn đã dành một chút thời gian ở đây.</span>');

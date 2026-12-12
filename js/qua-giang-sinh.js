@@ -83,7 +83,7 @@
     const who=el('div','font-size:64px;line-height:1;animation:qgsIn 2.4s ease-out both',santa?'🎅':'🤝');
     const box=el('div','font-size:46px;margin:6px 0 2px;animation:qgsBox 1s ease-out 2.2s both',g.emoji||'🎁');
     const h=el('div','font-size:20px;margin:10px 0 6px;color:#f3d38a',santa?'Ông già Noel ghé thăm bạn':esc(g.giver)+' gửi bạn lời cảm ơn');
-    const p=el('p','font-size:15px;line-height:1.6;margin:0 0 6px',santa?'Ông đã đọc điều ước của bạn và đặt một món quà vào Túi An Yên.':'Cảm ơn bạn đã ghé gian hàng ở Hội Chợ Giáng Sinh Xứ Yên. Một món quà nhỏ đã nằm trong Túi An Yên.');
+    const p=el('p','font-size:15px;line-height:1.6;margin:0 0 6px',santa?'Ông đã đọc điều ước của bạn và đặt một món quà vào Túi An Yên.':'Cảm ơn bạn đã ghé gian hàng ở Hội Chợ Giáng Sinh Xứ Yên. Bạn đã có phần quà từ nhà tài trợ trong Túi An Yên, theo dõi thông tin để nhận quà nhé.');
     card.append(who,box,h,p);
     if(g.message){card.append(el('p','font-size:14px;font-style:italic;color:#e9d9b8;margin:4px 0 8px','“'+g.message+'”'))}
     const row=el('div','display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px');

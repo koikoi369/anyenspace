@@ -142,7 +142,7 @@
     if(!window.anyenGifts||!window.anyenGifts.boothComplete){put('');return}
     put('<span style="opacity:.8">Đang gửi quà…</span>');
     window.anyenGifts.boothComplete(v.slot).then(r=>{const st=r&&r.status;
-      if(st==='awarded'){put('🎁 <b>'+esc(r.giver||v.name)+'</b> gửi bạn <b>'+esc(((r.emoji||'')+' '+(r.name||'')).trim())+'</b>. Quà đã vào Túi An Yên, chờ duyệt.');try{window.anyenGifts.refresh&&window.anyenGifts.refresh()}catch(e){}}
+      if(st==='awarded'){put('🎁 <b>'+esc(r.giver||v.name)+'</b> gửi bạn <b>'+esc(((r.emoji||'')+' '+(r.name||'')).trim())+'</b>. Bạn đã có phần quà từ nhà tài trợ trong Túi An Yên, theo dõi thông tin để nhận quà nhé.');try{window.anyenGifts.refresh&&window.anyenGifts.refresh()}catch(e){}}
       else if(st==='login')put('<a href="account.html" style="color:#f2dca8">Đăng nhập bằng email</a> để nhận quà của '+esc(v.name)+' vào Túi An Yên.');
       else if(st==='has_gift')put('<span style="opacity:.85">🎁 Mùa này bạn đã nhận quà của gian này rồi. Cảm ơn bạn đã ghé lại.</span>');
       else put('<span style="opacity:.85">Cảm ơn bạn đã dành một chút thời gian ở gian.</span>')},()=>put(''))}

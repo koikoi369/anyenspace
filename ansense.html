@@ -22,7 +22,7 @@ h1,h2,h3{font-family:var(--serif);font-weight:400;color:var(--ivory2);margin:0}
 .btn.ghost{background:transparent;color:var(--ivory);border:1px solid rgba(216,181,117,.6);box-shadow:none;font-weight:500}
 .btn.sm{min-height:44px;padding:0 20px;font-size:14px}
 .card{border:1px solid var(--line);background:rgba(10,48,42,.75);border-radius:22px}
-header.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 24px;padding:14px 0}
+/* 12/12/2026: trang bật viewport-fit=cover, nên trong app iOS cộng khoảng tai thỏ/Dynamic Island (trên) và thanh Home (dưới); web không có vùng này nên env() bằng 0. */header.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 24px;padding:calc(14px + env(safe-area-inset-top,0px)) 0 14px}
 .back{display:inline-flex;align-items:center;min-height:44px;color:var(--mut);text-decoration:none;font-size:14px;background:none;border:0;padding:0}
 .brand{display:flex;align-items:center;gap:10px;font-family:var(--serif);font-size:24px}
 nav.links{display:flex;flex-wrap:wrap;align-items:center;gap:0 18px;font-size:14px}
@@ -80,7 +80,7 @@ footer{padding:26px 0 44px;border-top:1px solid rgba(200,169,106,.2);display:fle
 .stack{display:flex;flex-direction:column;gap:10px}
 .tbl .r{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid rgba(200,169,106,.15);font-size:14px}.tbl .r:last-child{border-bottom:0}.tbl .r b{flex:0 0 118px;font-weight:600;color:var(--ivory)}.tbl .r span{flex:1;color:#c9d5cc}.tbl .r em{font-style:normal;color:var(--gold);white-space:nowrap}
 .ckc{padding:26px}.ckc p{margin:8px 0 0;color:var(--mut);font-size:15px}.ckc b{color:var(--ivory)}
-[data-soon]{opacity:.7;cursor:default}
+[data-soon]{display:none!important}/* 12/12/2026: chưa có nhà bán, đối tác thì ẩn hẳn nút "sắp có" */
 .tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}.tabs .tab{min-height:38px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:transparent;font-size:13.5px}.tabs .tab.on{background:var(--gold);color:var(--ink);border-color:var(--gold);font-weight:600}
 .warnline{margin:0 0 12px;padding:10px 12px;border-radius:12px;background:rgba(224,160,120,.14);font-size:13.5px;color:#f1d3bd}
 .screen b{display:block;font-size:14.5px;margin-bottom:4px}.chk.sm{margin-top:10px;font-size:14px}.chk.sm .bx{width:22px;height:22px}
@@ -162,7 +162,7 @@ footer{padding:26px 0 44px;border-top:1px solid rgba(200,169,106,.2);display:fle
 <div class="grid">
 <div class="card prod"><div class="ph" style="background:linear-gradient(160deg,#1d5a50,#0d3a31)"><svg width="54" height="84" viewBox="0 0 64 96" fill="none" stroke="#f4e7c6" stroke-opacity=".7" stroke-width="1.5" stroke-linejoin="round"><rect x="24" y="4" width="16" height="12" rx="2"/><path d="M26 16v8M38 16v8"/><path d="M20 24h24a6 6 0 0 1 6 6v54a6 6 0 0 1-6 6H20a6 6 0 0 1-6-6V30a6 6 0 0 1 6-6Z" fill="#9cc7a9" fill-opacity=".25"/></svg></div><div class="bd"><span class="tag">CÓ HÀNG</span><h3>Tinh dầu Giọt</h3><div class="d">Chai 10 ml, bản lăn 159.000đ</div><div class="pr">189.000đ</div><button class="btn ghost sm" data-soon>Nhà bán: sắp có</button></div></div>
 <div class="card prod"><div class="ph" style="background:linear-gradient(160deg,#4c3f4f,#2a2430)"><svg width="110" height="60" viewBox="0 0 130 64" fill="none" stroke="#f4e7c6" stroke-opacity=".7" stroke-width="1.5"><g id="mini"><rect x="8" y="2" width="10" height="8" rx="2"/><rect x="3" y="12" width="20" height="50" rx="5" fill="#c3a0bd" fill-opacity=".3"/></g><use href="#mini" x="26"/><use href="#mini" x="52"/><use href="#mini" x="78"/><use href="#mini" x="104"/></svg></div><div class="bd"><span class="tag">CÓ HÀNG</span><h3>Bộ khám phá tinh dầu</h3><div class="d">5 chai mini, mỗi chai một trạng thái</div><div class="pr">396.000đ</div><button class="btn ghost sm" data-soon>Nhà bán: sắp có</button></div></div>
-<div class="card prod"><div class="ph" style="background:linear-gradient(160deg,#5a4a38,#2f261c)"><svg width="64" height="82" viewBox="0 0 70 90" fill="none" stroke="#f4e7c6" stroke-opacity=".7" stroke-width="1.5" stroke-linejoin="round"><path d="M35 6c5 7 5 12 0 16c-5-4-5-9 0-16Z" fill="#f2d7a0" fill-opacity=".6"/><path d="M35 22v8"/><path d="M12 32h46v46a8 8 0 0 1-8 8H20a8 8 0 0 1-8-8V32Z" fill="#d0a98c" fill-opacity=".28"/></svg></div><div class="bd"><span class="tag">CÓ HÀNG</span><h3>Nến NỞ HOA</h3><div class="d">Thắp cùng nghi thức Khoảng Lặng</div><div class="pr" style="font-size:16px;color:var(--mut)">Giá sẽ cập nhật</div><button class="btn ghost sm" data-soon>Nhà bán: sắp có</button></div></div>
+<div class="card prod"><div class="ph" style="background:linear-gradient(160deg,#5a4a38,#2f261c)"><svg width="64" height="82" viewBox="0 0 70 90" fill="none" stroke="#f4e7c6" stroke-opacity=".7" stroke-width="1.5" stroke-linejoin="round"><path d="M35 6c5 7 5 12 0 16c-5-4-5-9 0-16Z" fill="#f2d7a0" fill-opacity=".6"/><path d="M35 22v8"/><path d="M12 32h46v46a8 8 0 0 1-8 8H20a8 8 0 0 1-8-8V32Z" fill="#d0a98c" fill-opacity=".28"/></svg></div><div class="bd"><span class="tag">CÓ HÀNG</span><h3>Nến NỞ HOA</h3><div class="d">Thắp cùng nghi thức Khoảng Lặng</div><button class="btn ghost sm" data-soon>Nhà bán: sắp có</button></div></div>
 <div class="card prod" style="border-color:rgba(216,181,117,.5)"><div class="ph" style="background:linear-gradient(160deg,#2c5a4a,#10392f)"><svg width="90" height="70" viewBox="0 0 96 76" fill="none" stroke="#f4e7c6" stroke-opacity=".7" stroke-width="1.5" stroke-linejoin="round"><rect x="10" y="22" width="76" height="46" rx="6" fill="#9cc7a9" fill-opacity=".22"/><path d="M10 34h76"/><path d="M40 6l8 10 8-10"/><circle cx="48" cy="50" r="7"/></svg></div><div class="bd"><span class="tag pre">ĐẶT TRƯỚC</span><h3>Ngũ Thiên Trà</h3><div class="d">Hộp 18 túi lọc, một vị. Dự kiến kịp Tết Đinh Mùi 2027.</div><div class="pr">189.000đ</div><button class="btn sm" data-soon>Đặt trước: sắp mở</button></div></div>
 </div>
 <div class="grid" style="margin-top:22px">
@@ -466,7 +466,7 @@ document.addEventListener('click',function(e){
   if(t==='consent'){begin(false);return}
   if(t==='result'){if(!store.result){show('home');return}renderResult()}
   show(t);return}
- if(e.target.closest('[data-soon]'))toast('Danh sách nhà bán và đối tác đang được hoàn thiện. AnSense sẽ mở ngay khi có.');
+ 
 });
 function setLabel(i){return 'Bộ '+(i+1)+' · '+SETS[i].n}
 function begin(force){

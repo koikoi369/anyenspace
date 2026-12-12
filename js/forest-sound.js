@@ -12,7 +12,7 @@
   // ---------- 🔇 Im lặng hoàn toàn (dùng chung ba vùng) ----------
   const QKEY='anyen-im-lang';let quiet=false;try{quiet=localStorage.getItem(QKEY)==='1'}catch(e){}
   const ALL=new Set(),HUSH=new Set();
-  const in3D=()=>{const c=document.body&&document.body.classList;return !!c&&(c.contains('immersive')||c.contains('snow-open'))};
+  const in3D=()=>{const c=document.body&&document.body.classList;return !!c&&(c.contains('immersive')||c.contains('snow-open')||c.contains('room-open'))};
   const hushNow=()=>quiet&&in3D();
   try{const Base=window.AudioContext||window.webkitAudioContext;
     if(Base){class QuietAC extends Base{constructor(o){super(o);ALL.add(this);if(hushNow()){HUSH.add(this);super.suspend().catch(()=>{})}}

@@ -677,12 +677,30 @@ body.room-open .yen-hint{display:none}
 /* 29/11: bảng chọn nhỏ trong nhà: chỉ hiện khi bắt buộc phải chọn mà không có đồ vật để chạm, chọn xong tự ẩn */
 #roomBox .rm-pick{position:absolute;left:50%;bottom:calc(64px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:max-content;max-width:min(92%,480px);max-height:42%;overflow-y:auto;z-index:6;padding:10px 14px 12px;border-radius:16px;background:#0b2d28e6;border:1px solid #c8a96a55;box-shadow:0 10px 28px #0006;text-align:center;font-size:14px;animation:rmPickIn .35s ease-out}
 #roomBox .rm-pick[hidden]{display:none}
+/* 12/12: Nhà May Y · nút May xong và bảng các bước tiếp theo của nghi thức dâng y */
+#roomBox .kt-done{position:absolute;left:50%;bottom:calc(72px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:6;border:1px solid #f2c75c;border-radius:999px;background:#c8a96a;color:#0b2824;font-weight:700;font-size:16px;padding:12px 26px;box-shadow:0 8px 24px #0007;cursor:pointer;animation:rmPickIn .35s ease-out}
+#roomBox .kt-next{position:absolute;left:50%;bottom:calc(64px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:7;width:min(92%,440px);max-height:70%;overflow-y:auto;padding:12px 14px;border-radius:16px;background:#0b2d28f0;border:1px solid #c8a96a77;box-shadow:0 10px 28px #0008;font-size:14px;animation:rmPickIn .35s ease-out}
+#roomBox .kt-done[hidden],#roomBox .kt-next[hidden],#roomBox:not(.rm-ui-off) .kt-done,#roomBox:not(.rm-ui-off) .kt-next{display:none}
+#roomBox .kt-next .kn-t{display:block;font-size:16px;color:#f2dca8;margin-bottom:2px}
+#roomBox .kt-next .kn-note{margin:4px 0;font-size:13px;opacity:.85}
+#roomBox .kt-next .og-steps li{opacity:.8}#roomBox .kt-next .og-steps li.on{opacity:1}
+#roomBox .kt-next .kn-wish,#roomBox .kt-next .kn-row{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+#roomBox .kt-next .kn-row{justify-content:flex-end;margin:10px 0 0}
+#roomBox .kt-next button{border:1px solid #a18a5e;border-radius:10px;background:#19483b;color:#f5e6c9;padding:8px 11px;font-size:13px;cursor:pointer}
+#roomBox .kt-next button.sel{outline:2px solid #f2c75c;background:#2a5a4a}
+#roomBox .kt-next .kn-gold{background:#c8a96a;color:#0b2824;font-weight:700;border-color:#f2c75c}
 #roomBox .rm-pick b{display:block;margin:2px 0 8px;font-weight:600;color:#f2dca8}
 #roomBox .rm-pick .rp-row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:6px}
 #roomBox .rm-pick button{border:1px solid #a18a5e;border-radius:10px;background:#19483b;color:#f5e6c9;padding:9px 13px;font-size:14px;cursor:pointer}
 #roomBox .rm-pick button.sel{outline:2px solid #f2c75c;background:#2a5a4a}
 #roomBox .rm-pick .rm-dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px}
 #roomBox .rm-pick.vh-cheer{padding:6px 8px 0;animation:none}#roomBox .rm-pick.vh-cheer .rp-row{flex-wrap:nowrap;gap:6px}#roomBox .rm-pick.vh-cheer button{padding:7px 10px;font-size:13px;white-space:nowrap}
+/* 12/12: Nhà Chạm · bảng chọn vân một hàng nhỏ trên cao ở bước khắc hoa văn (top đặt bằng JS ngay dưới dòng nhắc) */
+#roomBox .rm-pick.gom-van{top:52px;bottom:auto;display:flex;align-items:center;gap:6px;padding:5px 7px;max-height:none;overflow:visible;border-radius:14px;font-size:12px}
+#roomBox .rm-pick.gom-van[hidden]{display:none}
+#roomBox .rm-pick.gom-van .gv-t{color:#f2dca8;font-weight:600;white-space:nowrap;padding:0 2px}
+#roomBox .rm-pick.gom-van button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 6px 3px;font-size:12px;line-height:1.15;white-space:nowrap}
+#roomBox .rm-pick.gom-van canvas{display:block;width:56px;height:23px;border-radius:5px}
 @keyframes rmPickIn{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
 /* 29/11: vạch đếm ngược 6 giây của bảng chọn (tự chọn khi hết giờ) */
 .yen-auto6{position:absolute;left:16px;right:16px;bottom:4px;height:2px;border-radius:2px;background:#e6c88e;opacity:.55;transform-origin:left center;animation:yenAuto6 6s linear forwards;pointer-events:none}
@@ -819,3 +837,31 @@ body.yen-bag-top #zenBagSheet{display:block;z-index:10020;bottom:calc(env(safe-a
 @media(max-width:420px){.lite-need-acts{grid-template-columns:1fr}.lite-need-acts button{flex-direction:row;min-height:52px;padding:8px 12px;text-align:left;gap:10px}.lite-need-acts button b{flex:1}}
 @keyframes needIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.lite-need-pick{animation:none}}
+
+/* 12/12: dải nhạc cụ chạm được trong thẻ xem trước (đàn kalimba: phím trên hộp gỗ; chuông gió: ống treo dưới thanh gỗ) */
+#yenMadeCard .ymc-play{width:100%;display:flex;flex-direction:column;align-items:center;gap:4px;flex:0 0 auto}
+#yenMadeCard .ymc-keys{display:flex;justify-content:center;align-items:flex-start;gap:6px;position:relative;box-sizing:border-box;width:min(100%,320px);height:112px;padding:14px 18px 0;border-radius:16px}
+#yenMadeCard .ymc-tines .ymc-keys{background:radial-gradient(circle at 50% 78%,#3a2416 0 13px,transparent 14px),linear-gradient(#d2a56c,#b07a48);box-shadow:inset 0 -6px 0 #8a5a34,0 4px 12px #0006}
+#yenMadeCard .ymc-tines .ymc-keys:before{content:'';position:absolute;left:14px;right:14px;top:10px;height:7px;border-radius:4px;background:#4a3424}
+#yenMadeCard .ymc-tubes .ymc-keys{background:none;gap:9px;width:auto;padding:16px 26px 0}
+#yenMadeCard .ymc-tubes .ymc-keys:before{content:'';position:absolute;left:8px;right:8px;top:4px;height:9px;border-radius:5px;background:var(--cord,#6b4a32);box-shadow:0 2px 4px #0005}
+#yenMadeCard button.ymc-k{flex:0 0 auto;width:26px;height:calc(var(--h)*84px + 10px);padding:0;margin:0;border:0;background:none;position:relative;transform-origin:50% 0;touch-action:manipulation;-webkit-tap-highlight-color:transparent;cursor:pointer}
+#yenMadeCard .ymc-k i{position:absolute;left:3px;right:3px;top:0;bottom:0;display:block;background:linear-gradient(90deg,#0003,transparent 35%,#fff7 50%,transparent 70%,#0002),var(--c);box-shadow:0 2px 3px #0005}
+#yenMadeCard .ymc-tines .ymc-k i{border-radius:2px 2px 9px 9px}
+#yenMadeCard .ymc-tubes .ymc-k i{top:8px;border-radius:7px;left:5px;right:5px}
+#yenMadeCard .ymc-tubes .ymc-k:before{content:'';position:absolute;left:50%;top:-4px;width:1px;height:13px;background:var(--cord,#6b4a32)}
+#yenMadeCard .ymc-k.on{animation:ymcTine .9s ease-out}#yenMadeCard .ymc-tubes .ymc-k.on{animation:ymcSway 1.6s ease-out}
+@keyframes ymcTine{0%{filter:brightness(1.5)}15%{transform:translateY(3px)}35%{transform:translateY(-1px)}100%{transform:none;filter:none}}
+@keyframes ymcSway{0%{filter:brightness(1.4)}15%{transform:rotate(9deg)}40%{transform:rotate(-6deg)}65%{transform:rotate(3deg)}100%{transform:none;filter:none}}
+#yenMadeCard .ymc-hint{font-size:12px;color:#e2cda0}#yenMadeCard .ymc-hint button.ymc-unq{flex:none;display:inline;padding:2px 8px;font-size:12px;border-radius:999px}
+@media(prefers-reduced-motion:reduce){#yenMadeCard .ymc-k.on{animation:none;filter:brightness(1.3)}}
+html.mh-on #yenMadeCard button.ymc-k{padding:0!important}html.mh-on #yenMadeCard .ymc-hint button.ymc-unq{padding:2px 8px!important;font-size:12px!important}html.mh-on #yenMadeCard .ymc-play{grid-column:2;align-self:end}
+/* 12/12: nút âm thanh tròn ở hàng trên cùng trong nhà, cạnh ✦ Hoạt động */
+.rm-top button.rm-snd{background:rgba(9,43,38,.72);color:#f3e2b8;border:1.5px solid #e2c98fcc;border-radius:50%;padding:0;width:36px;height:36px;font-size:17px;line-height:1;flex:0 0 auto}.rm-top button.rm-snd.off{opacity:.8;border-style:dashed}
+@media(max-width:520px){.rm-top button.rm-snd{width:32px;height:32px;font-size:15px}.rm-tr{gap:6px!important}}
+
+/* 12/12: ngắm lại từng bó hoa đã dâng Phật (bảng Hoa đã dâng): khung 3D vừa màn Safari iPhone có thanh địa chỉ và thanh công cụ */
+.ar-view li{cursor:pointer}html.mh-on #archPanel.ar-viewing,#archPanel.ar-viewing{max-height:calc(100dvh - 150px)!important}
+.ar-pv{display:flex;justify-content:center;align-items:center;margin:4px auto 0;width:100%;height:max(180px,min(calc(100dvh - 330px),360px));font-size:40px}.ar-pv canvas{width:min(100%,max(180px,min(calc(100dvh - 330px),360px)));height:100%;display:block;border-radius:14px;background:radial-gradient(circle at 50% 55%,#1d4a3f,#0b2d28 70%)}
+.ar-pv-note{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:2px 10px;margin:8px 0 6px;font-size:13px;text-align:center}.ar-pv-note small{opacity:.65;font-size:11px}
+.ar-pv-nav{display:flex;gap:8px;justify-content:center}#archPanel .ar-pv-nav button{padding:9px 14px;font-size:14px}#archPanel .ar-pv-nav [data-vstep]{min-width:48px;font-size:18px;line-height:1}
